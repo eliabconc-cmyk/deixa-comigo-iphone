@@ -34,6 +34,8 @@ final class RegistroDeAvisos {
         if novo != atual {
             if let novo { Keychain.gravar(novo) } else { Keychain.apagar() }
             enviado = nil
+            // Busca do iPhone (DC 4695): conta nova reindexa; saiu da conta, nada fica na busca.
+            if novo == nil { IndiceDaBusca.apagarTudo() } else { IndiceDaBusca.atualizarSePreciso(forcar: true) }
         }
         enviar()
     }

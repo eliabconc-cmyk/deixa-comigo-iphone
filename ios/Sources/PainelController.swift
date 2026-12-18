@@ -2,14 +2,16 @@ import UIKit
 import WebKit
 import SafariServices
 
-/// Aplicativo pessoal: reaproveita o painel HTTPS e seu login. Não injeta credenciais
-/// nem expõe comandos nativos ao JavaScript. Push/APNs é uma etapa posterior.
-final class PainelController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
-    private let politica = PoliticaDeNavegacao(
+/// Aplicativo pessoal: reaproveita o painel HTTPS e seu login. Não injeta credenciais.
+/// Desde a 0.7.0 (DC 4695) o painel sabe que está no app e pede ao iPhone só o que é dele: vibrar, ditado,
+/// ajustes de avisos, ler boleto e lembretes por lugar (Ponte.swift). Nada além disso passa pela ponte.
+final class PainelController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, UIScrollViewDelegate {
+    let politica = PoliticaDeNavegacao(
         painel: URL(string: Bundle.main.object(forInfoDictionaryKey: "DCPanelURL") as! String)!,
         api: URL(string: Bundle.main.object(forInfoDictionaryKey: "DCAPIURL") as! String)!
     )
-    private var web: WKWebView!
+    var web: WKWebView!
+    lazy var ditado = DitadoNativo { [weak self] evento in self?.chamarNaPagina("__dcDitadoNativo", evento) }
     private let carregando = UIActivityIndicatorView(style: .large)
     private let erro = UIStackView()
     private var downloads: [ObjectIdentifier: URL] = [:]
@@ -23,12 +25,25 @@ final class PainelController: UIViewController, WKNavigationDelegate, WKUIDelega
         config.preferences.javaScriptCanOpenWindowsAutomatically = false
         // Conserva a exigência de um toque para iniciar áudio/vídeo.
         config.mediaTypesRequiringUserActionForPlayback = .all
+        // O painel sabe que está no app (DC 4695): some o convite do Safari e os avisos vão para os ajustes do iPhone.
+        config.applicationNameForUserAgent = PonteDC.nomeNoUserAgent()
+        config.userContentController.addUserScript(WKUserScript(
+            source: PonteDC.scriptDeInicio(origem: politica.origemDoPainel), injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        config.userContentController.add(PonteFraca(self), name: PonteDC.nomeDoCanal)
         web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = self
         web.uiDelegate = self
-        web.allowsBackForwardNavigationGestures = true
+        // O painel do celular faz o próprio voltar por gesto; o do sistema arrastava a página inteira (DC 4695).
+        web.allowsBackForwardNavigationGestures = false
         web.scrollView.contentInsetAdjustmentBehavior = .never
         web.scrollView.bounces = false
+        // A página não sai de lado: a rolagem da própria janela só anda na vertical (o teclado usa o y).
+        web.scrollView.alwaysBounceHorizontal = false
+        web.scrollView.showsHorizontalScrollIndicator = false
+        web.scrollView.isDirectionalLockEnabled = true
+        web.scrollView.delegate = self
+        // Sem a barra de setas e "OK" em cima do teclado: mais espaço para ver o que se escreve.
+        web.esconderBarraDoTeclado()
         web.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(web)
         NSLayoutConstraint.activate([
@@ -66,6 +81,9 @@ final class PainelController: UIViewController, WKNavigationDelegate, WKUIDelega
         ])
         NotificationCenter.default.addObserver(self, selector: #selector(abrirDoAviso),
                                                name: .abrirEnderecoDoAviso, object: nil)
+        // Atalho da Siri ou do app Atalhos pediu uma tela do próprio app (ler boleto, lembretes por lugar).
+        NotificationCenter.default.addObserver(self, selector: #selector(abrirTelaNativaPedida),
+                                               name: .abrirTelaNativa, object: nil)
         // O login pode acontecer dentro do painel sem trocar de página: confere de novo ao voltar ao app.
         NotificationCenter.default.addObserver(self, selector: #selector(voltouAoApp),
                                                name: UIApplication.didBecomeActiveNotification, object: nil)
@@ -104,7 +122,19 @@ final class PainelController: UIViewController, WKNavigationDelegate, WKUIDelega
         return url
     }
 
-    @objc private func voltouAoApp() { lerSessao() }
+    @objc private func voltouAoApp() {
+        lerSessao()
+        abrirTelaNativaPedida()
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        abrirTelaNativaPedida()
+    }
+
+    func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        if scrollView.contentOffset.x != 0 { scrollView.contentOffset.x = 0 }
+    }
 
     /// O login do painel, para os avisos chegarem a este iPhone e os botões funcionarem com o app fechado.
     private func lerSessao() {
@@ -124,6 +154,7 @@ final class PainelController: UIViewController, WKNavigationDelegate, WKUIDelega
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         carregando.stopAnimating()
         lerSessao()
+        web.esconderBarraDoTeclado()
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
@@ -134,7 +165,10 @@ final class PainelController: UIViewController, WKNavigationDelegate, WKUIDelega
         if (error as NSError).code != NSURLErrorCancelled { mostrarErro() }
     }
 
-    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { mostrarErro() }
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        if ditado.ativo, let id = ditado.idAtual { ditado.abortar(id: id) }
+        mostrarErro()
+    }
 
     private func abrirFora(_ url: URL) {
         guard politica.podeAbrirFora(url), presentedViewController == nil else { return }
@@ -182,7 +216,8 @@ final class PainelController: UIViewController, WKNavigationDelegate, WKUIDelega
                  decisionHandler: @escaping (WKPermissionDecision) -> Void) {
         let confiavel = origin.protocol == "https" && origin.host == politica.painel.host &&
             (origin.port == 0 || origin.port == 443) && frame.isMainFrame
-        decisionHandler(confiavel ? .prompt : .deny)
+        // O iPhone já perguntou uma vez (permissão do app); o painel não pergunta de novo a cada uso (DC 4695).
+        decisionHandler(confiavel ? .grant : .deny)
     }
 
     func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,

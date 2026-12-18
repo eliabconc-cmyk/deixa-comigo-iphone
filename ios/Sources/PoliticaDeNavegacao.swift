@@ -15,6 +15,20 @@ struct PoliticaDeNavegacao {
 
     func ePainel(_ url: URL) -> Bool { Self.mesmaOrigem(url, painel) }
 
+    /// "https://host" do painel, como o navegador escreve em location.origin (DC 4695).
+    var origemDoPainel: String {
+        let esquema = painel.scheme?.lowercased() ?? "https"
+        let host = painel.host?.lowercased() ?? ""
+        if let porta = painel.port, porta != 443 { return "\(esquema)://\(host):\(porta)" }
+        return "\(esquema)://\(host)"
+    }
+
+    /// A ponte do app só atende o quadro principal do painel, em HTTPS (nunca um sistema dentro de um quadro).
+    func origemConfiavel(protocolo: String, host: String, porta: Int, quadroPrincipal: Bool) -> Bool {
+        quadroPrincipal && protocolo.lowercased() == "https" && host.lowercased() == painel.host?.lowercased() &&
+            (porta == 0 || porta == (painel.port ?? 443))
+    }
+
     func podeBaixar(_ url: URL) -> Bool {
         ePainel(url) || Self.mesmaOrigem(url, api) ||
         (url.scheme == "blob" && URL(string: String(url.absoluteString.dropFirst(5))).map(ePainel) == true)

@@ -17,6 +17,8 @@ final class AvisosAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificati
         centro.requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in
             DispatchQueue.main.async { application.registerForRemoteNotifications() }
         }
+        // Lembretes por lugar (DC 4695): o iPhone acorda o app ao chegar; o vigia tem de existir desde a abertura.
+        _ = Lugares.shared
         return true
     }
 
