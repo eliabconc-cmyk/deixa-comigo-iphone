@@ -87,7 +87,7 @@ struct AvisoDC {
         }
         let geral = AvisoDC.assinatura(dc["a"])
         acoes = (dc["acoes"] as? [[String: Any]] ?? []).compactMap { a in
-            guard let id = a["id"] as? String, let titulo = a["t"] as? String, !titulo.isEmpty else { return nil }
+            guard let id = a["id"] as? String, !id.isEmpty, let titulo = a["t"] as? String, !titulo.isEmpty else { return nil }
             return Acao(id: id, titulo: titulo, acao: a["ac"] as? String ?? "", pedeTexto: a["in"] as? Bool ?? false,
                         abre: a["ab"] as? Bool ?? false, url: a["url"] as? String,
                         assinatura: AvisoDC.assinatura(a["a"]) ?? geral)
