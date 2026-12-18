@@ -43,3 +43,19 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           NUMERO_BUILD: ${{ github.run_number }}${{ github.run_attempt }}
         run: bash ios/scripts/enviar-testflight.sh
+  liberar:
+    # Depois do envio, espera a Apple processar e libera só no grupo interno.
+    needs: testflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: pip install --quiet 'pyjwt[crypto]==2.10.1'
+      - name: Liberar para o grupo interno
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: python3 ios/scripts/liberar-testflight.py "${{ github.run_number }}${{ github.run_attempt }}"

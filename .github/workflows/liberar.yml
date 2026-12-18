@@ -1,0 +1,25 @@
+name: iPhone - liberar no TestFlight interno
+on:
+  workflow_dispatch:
+    inputs:
+      versao:
+        description: Número da compilação já enviada
+        required: true
+permissions:
+  contents: read
+jobs:
+  liberar:
+    if: github.repository == 'eliabconc-cmyk/deixa-comigo-iphone' && github.actor == 'eliabconc-cmyk'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: pip install --quiet 'pyjwt[crypto]==2.10.1'
+      - name: Liberar para o grupo interno
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: python3 ios/scripts/liberar-testflight.py "${{ inputs.versao }}"
