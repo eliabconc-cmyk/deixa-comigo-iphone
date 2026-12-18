@@ -1,22 +1,25 @@
 name: DeixaComigo
 options:
   bundleIdPrefix: br.deixacomigo
+  developmentLanguage: pt-BR
   deploymentTarget:
     iOS: '16.4'
 settings:
   base:
     SWIFT_VERSION: '5.0'
-    MARKETING_VERSION: '0.4.0'
+    MARKETING_VERSION: '0.5.0'
     CURRENT_PROJECT_VERSION: '3'
     CODE_SIGN_STYLE: Automatic
 targets:
   DeixaComigo:
     type: application
     platform: iOS
-    sources: [Sources, Compartilhado, Assets.xcassets, PrivacyInfo.xcprivacy]
+    sources: [Sources, Compartilhado, Ligacao, Assets.xcassets, PrivacyInfo.xcprivacy, Settings.bundle]
     dependencies:
       - target: Avisos
       - target: Cartao
+      - target: Compartilhar
+      - target: Widgets
     settings:
       base:
         TARGETED_DEVICE_FAMILY: '1'
@@ -48,6 +51,34 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: br.deixacomigo.app.cartao
         INFOPLIST_FILE: Cartao/Info.plist
         APPLICATION_EXTENSION_API_ONLY: YES
+  # Compartilhar: "Compartilhar → Deixa Comigo" em qualquer app manda link, foto, print, PDF ou texto para a IA (DC 4637).
+  Compartilhar:
+    type: app-extension
+    platform: iOS
+    sources: [Compartilhar, Ligacao/ApiDC.swift]
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: '1'
+        PRODUCT_BUNDLE_IDENTIFIER: br.deixacomigo.app.compartilhar
+        INFOPLIST_FILE: Compartilhar/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Compartilhar/Compartilhar.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
+  # Widgets da tela inicial e da bloqueada, botões da Central de Controle e o trabalho na Dynamic Island (DC 4637).
+  Widgets:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: '18.0'
+    sources: [Widgets, Ligacao]
+    dependencies:
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: '1'
+        PRODUCT_BUNDLE_IDENTIFIER: br.deixacomigo.app.widgets
+        INFOPLIST_FILE: Widgets/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Widgets/Widgets.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
   DeixaComigoTests:
     type: bundle.unit-test
     platform: iOS
@@ -56,6 +87,7 @@ targets:
       - Sources/PoliticaDeNavegacao.swift
       - Sources/NotificacoesLocais.swift
       - Compartilhado/AvisoDC.swift
+      - Ligacao/ApiDC.swift
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
