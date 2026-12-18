@@ -17,7 +17,10 @@
     <key>UISupportedInterfaceOrientations</key>
     <array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
     <key>NSMicrophoneUsageDescription</key><string>Para gravar seus áudios e pedidos por voz no Deixa Comigo quando você tocar no microfone.</string>
-    <key>NSCameraUsageDescription</key><string>Para tirar uma foto e anexar à conversa quando você escolher usar a câmera.</string>
+    <key>NSCameraUsageDescription</key><string>Para tirar uma foto e anexar à conversa e para ler o código de um boleto quando você escolher usar a câmera.</string>
+    <key>NSSpeechRecognitionUsageDescription</key><string>Para transformar sua fala em texto pelo próprio iPhone quando você tocar no microfone do Deixa Comigo.</string>
+    <key>NSLocationWhenInUseUsageDescription</key><string>Para marcar onde você está ao criar um lembrete por lugar.</string>
+    <key>NSLocationAlwaysAndWhenInUseUsageDescription</key><string>Para avisar o seu lembrete quando você chegar ao lugar, mesmo com o Deixa Comigo fechado. A localização fica só no iPhone.</string>
     <key>NSUserActivityTypes</key><array><string>INSendMessageIntent</string></array>
     <key>CFBundleDevelopmentRegion</key><string>pt-BR</string>
     <key>NSSupportsLiveActivities</key><true/>

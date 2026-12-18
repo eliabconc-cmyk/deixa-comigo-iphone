@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreSpotlight
 
 @main
 struct DeixaComigoApp: App {
@@ -27,6 +28,12 @@ struct DeixaComigoApp: App {
             .onOpenURL { url in
                 if let caminho = EnderecoDC.caminho(de: url) { RegistroDeAvisos.shared.abrir(caminho) }
             }
+            // Busca do iPhone (DC 4695): tocar numa conversa, cliente ou projeto abre no painel.
+            .onContinueUserActivity(CSSearchableItemActionType) { atividade in
+                if let caminho = atividade.userInfo?[CSSearchableItemActivityIdentifier] as? String, caminho.hasPrefix("/") {
+                    RegistroDeAvisos.shared.abrir(caminho)
+                }
+            }
             .onReceive(NotificationCenter.default.publisher(for: .abrirCaminhoDoAtalho)) { aviso in
                 UserDefaults.standard.removeObject(forKey: "dc.atalho.caminho")
                 RegistroDeAvisos.shared.abrir(aviso.object as? String ?? "/")
@@ -41,6 +48,7 @@ struct DeixaComigoApp: App {
                 }
                 cadeado.voltou()
                 ResumoDoApp.shared.comecar()
+                IndiceDaBusca.atualizarSePreciso()
             case .background:
                 cadeado.saiu()
                 ResumoDoApp.shared.parar()

@@ -56,6 +56,32 @@ struct AbrirPrecisaDeMim: AppIntent {
     }
 }
 
+/// "E aí Siri, ler boleto no Deixa Comigo": abre a câmera que lê o boleto e lança em Finanças (DC 4695).
+struct LerBoletoNoDeixaComigo: AppIntent {
+    static var title: LocalizedStringResource = "Ler boleto"
+    static var description = IntentDescription("Abre a câmera do Deixa Comigo para ler um boleto e lançar em Finanças.")
+    static var openAppWhenRun: Bool = true
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        TelaNativa.pedir("boleto")
+        return .result()
+    }
+}
+
+/// Lembretes ao chegar num lugar (DC 4695).
+struct LembretesDeLugarNoDeixaComigo: AppIntent {
+    static var title: LocalizedStringResource = "Lembretes por lugar"
+    static var description = IntentDescription("Abre os lembretes que avisam quando você chega a um lugar.")
+    static var openAppWhenRun: Bool = true
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        TelaNativa.pedir("lugares")
+        return .result()
+    }
+}
+
 /// Os atalhos que aparecem sozinhos na Siri, no app Atalhos e na escolha do Botão de Ação.
 struct AtalhosDoDeixaComigo: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
@@ -73,5 +99,13 @@ struct AtalhosDoDeixaComigo: AppShortcutsProvider {
         AppShortcut(intent: AbrirPrecisaDeMim(), phrases: [
             "Abrir o que precisa de mim no \(.applicationName)",
         ], shortTitle: "Precisa de mim", systemImageName: "exclamationmark.circle.fill")
+        AppShortcut(intent: LerBoletoNoDeixaComigo(), phrases: [
+            "Ler boleto no \(.applicationName)",
+            "Pagar boleto com o \(.applicationName)",
+        ], shortTitle: "Ler boleto", systemImageName: "barcode.viewfinder")
+        AppShortcut(intent: LembretesDeLugarNoDeixaComigo(), phrases: [
+            "Lembrete de lugar no \(.applicationName)",
+            "Lembrar quando eu chegar com o \(.applicationName)",
+        ], shortTitle: "Lembrete por lugar", systemImageName: "mappin.and.ellipse")
     }
 }
