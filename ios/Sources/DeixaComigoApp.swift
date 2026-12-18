@@ -9,6 +9,8 @@ struct DeixaComigoApp: App {
     init() {
         // Atualização em segundo plano do número do ícone, dos widgets e da ilha (DC 4637).
         ResumoDoApp.registrarFundo()
+        // Ilha ao vivo: o servidor começa e muda a Dynamic Island com o app fechado (etapa 2, DC 4637).
+        ResumoDoApp.ligarIlhaPorPush()
     }
 
     var body: some Scene {
