@@ -9,33 +9,17 @@ final class AberturaTests: XCTestCase {
         // Apenas a tela pública de login; não acessa conversas nem envia mensagens.
     }
 
-    func testNotificacaoLocalSaiDoAppSemSafari() {
+    /// DC 4632: o app mostrava a barra nativa "Painel | Notificações" embaixo do menu do
+    /// painel. Só o menu do Deixa Comigo fica, e o painel vai até a borda de baixo da tela.
+    func testSoOMenuDoPainelSemBarraNativaEmbaixo() {
         let app = XCUIApplication()
         app.launch()
-        app.tabBars.buttons["Notificações"].tap()
-        XCTAssertTrue(app.switches["avisos.som"].exists)
-        XCTAssertTrue(app.switches["avisos.previa"].exists)
-        let testar = app.buttons["avisos.testar"]
-        XCTAssertTrue(testar.waitForExistence(timeout: 10))
-        expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: testar)
-        waitForExpectations(timeout: 10)
-        testar.tap()
-
-        // Serviço real do iOS no simulador, sem servidor ou credencial de produção.
-        let sistema = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        let permitir = sistema.alerts.buttons.matching(NSPredicate(format: "label IN %@", ["Allow", "Permitir"])).firstMatch
-        if permitir.waitForExistence(timeout: 5) { permitir.tap() }
-        let resultado = app.staticTexts["avisos.resultado"]
-        XCTAssertTrue(resultado.waitForExistence(timeout: 10))
-        XCTAssertTrue(resultado.label.hasPrefix("Teste agendado"), resultado.label)
-        XCUIDevice.shared.press(.home)
-
-        let texto = "Este é um teste de notificação do próprio aplicativo, sem Safari."
-        let aviso = sistema.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", texto)).firstMatch
-        XCTAssertTrue(aviso.waitForExistence(timeout: 15), "O iOS precisa mostrar o aviso fora do app")
-        let tela = XCTAttachment(screenshot: sistema.screenshot())
-        tela.name = "Notificação local no simulador, sem Safari"
-        tela.lifetime = .keepAlways
-        add(tela)
+        let painel = app.webViews.firstMatch
+        XCTAssertTrue(painel.waitForExistence(timeout: 15))
+        XCTAssertEqual(app.tabBars.count, 0, "Não pode haver barra nativa de abas")
+        XCTAssertFalse(app.buttons["Notificações"].exists)
+        let janela = app.windows.firstMatch.frame
+        XCTAssertEqual(painel.frame.maxY, janela.maxY, accuracy: 1, "O painel precisa ir até o fim da tela")
+        XCTAssertEqual(painel.frame.minY, janela.minY, accuracy: 1, "O painel precisa começar no alto da tela")
     }
 }
