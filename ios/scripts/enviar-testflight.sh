@@ -34,15 +34,32 @@ xcodebuild -project DeixaComigo.xcodeproj -scheme DeixaComigo \
   DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGNING_ALLOWED=NO \
   CURRENT_PROJECT_VERSION="$numero" archive
 
-python3 scripts/conferir-app.py build/DeixaComigo.xcarchive/Products/Applications/DeixaComigo.app "$numero"
+app=build/DeixaComigo.xcarchive/Products/Applications/DeixaComigo.app
+python3 scripts/conferir-app.py "$app" "$numero"
 
+# O archive sai sem assinatura, e sem assinatura o iOS perde as permissões do app (avisos da Apple e o estilo
+# de mensagem com a foto, DC 4632). Assina localmente (ad hoc) com elas para a exportação mantê-las.
+cat > build/permissoes.plist <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>aps-environment</key><string>production</string>
+  <key>com.apple.developer.usernotifications.communication</key><true/>
+</dict>
+</plist>
+PLIST
+for ext in "$app"/PlugIns/*.appex; do codesign --force --sign - "$ext"; done
+codesign --force --sign - --entitlements build/permissoes.plist "$app"
+
+exportar() {
 cat > build/ExportOptions.plist <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
   <key>method</key><string>app-store-connect</string>
-  <key>destination</key><string>upload</string>
+  <key>destination</key><string>$1</string>
   <key>teamID</key><string>${APPLE_TEAM_ID}</string>
   <key>signingStyle</key><string>automatic</string>
   <key>uploadSymbols</key><true/>
@@ -52,5 +69,12 @@ cat > build/ExportOptions.plist <<PLIST
 </plist>
 PLIST
 xcodebuild -exportArchive -archivePath build/DeixaComigo.xcarchive \
-  -exportOptionsPlist build/ExportOptions.plist -exportPath build/envio "${auth[@]}"
+  -exportOptionsPlist build/ExportOptions.plist -exportPath "$2" "${auth[@]}"
+}
+
+# Primeiro exporta aqui e confere o pacote assinado: sem as permissões de aviso, não manda à Apple.
+exportar export build/conferir
+rm -rf build/conferir/Payload && (cd build/conferir && unzip -q ./*.ipa)
+python3 scripts/conferir-assinado.py build/conferir/Payload/DeixaComigo.app
+exportar upload build/envio
 echo "Versão ${numero} enviada ao TestFlight (só testadores internos)."

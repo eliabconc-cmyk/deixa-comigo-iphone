@@ -18,6 +18,7 @@
     <array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
     <key>NSMicrophoneUsageDescription</key><string>Para gravar seus áudios e pedidos por voz no Deixa Comigo quando você tocar no microfone.</string>
     <key>NSCameraUsageDescription</key><string>Para tirar uma foto e anexar à conversa quando você escolher usar a câmera.</string>
+    <key>NSUserActivityTypes</key><array><string>INSendMessageIntent</string></array>
     <key>DCPanelURL</key><string>https://deixa-comigo-eliab.vercel.app</string>
     <key>DCAPIURL</key><string>https://deixacomigo-api.187.77.59.14.sslip.io</string>
 </dict>

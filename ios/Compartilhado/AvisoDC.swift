@@ -1,0 +1,220 @@
+import UIKit
+import UserNotifications
+
+/// A situação de uma demanda ou tarefa: vira a cor do anel em volta da foto (DC 4632, opção 1).
+enum Situacao: String, CaseIterable {
+    case precisa, ok, feita, erro, ia
+
+    var cor: UIColor {
+        switch self {
+        case .precisa: return UIColor(red: 0.937, green: 0.294, blue: 0.294, alpha: 1)
+        case .ok: return UIColor(red: 0.231, green: 0.510, blue: 0.965, alpha: 1)
+        case .feita: return UIColor(red: 0.133, green: 0.647, blue: 0.353, alpha: 1)
+        case .erro: return UIColor(red: 0.941, green: 0.541, blue: 0.141, alpha: 1)
+        case .ia: return UIColor(red: 0.545, green: 0.361, blue: 0.965, alpha: 1)
+        }
+    }
+
+    var rotulo: String {
+        switch self {
+        case .precisa: return "Precisa de você"
+        case .ok: return "Falta só seu ok"
+        case .feita: return "Concluída"
+        case .erro: return "Parou com erro"
+        case .ia: return "IA trabalhando"
+        }
+    }
+}
+
+/// O que o servidor manda no campo "dc" de cada aviso. Tudo é opcional: sem ele, o aviso aparece como sempre.
+struct AvisoDC {
+    struct Pessoa: Equatable {
+        let id: String
+        let nome: String
+        let foto: URL?
+    }
+
+    struct Assinatura: Equatable {
+        let alvo: String
+        let e: Int
+        let s: String
+    }
+
+    /// Um botão do aviso. O servidor diz o título, o que ele faz e se pede texto.
+    struct Acao: Equatable {
+        let id: String
+        let titulo: String
+        let acao: String
+        let pedeTexto: Bool
+        let abre: Bool
+        let url: String?
+        let assinatura: Assinatura?
+    }
+
+    struct Cartao: Equatable {
+        let rotuloPede: String
+        let pede: String
+        let passo: Int?
+        let passos: [String]
+        let detalhes: [[String]]
+        let resposta: String?
+        let linhas: [[String]]
+        let meta: String?
+    }
+
+    let tipo: String
+    let url: String?
+    let anel: Situacao?
+    let pessoa: Pessoa?
+    let conversa: String?
+    let midia: URL?
+    let acoes: [Acao]
+    let cartao: Cartao?
+
+    static let passosPadrao = ["Chegou", "IA preparou", "Você decide", "Resolvida"]
+
+    init?(userInfo: [AnyHashable: Any]) {
+        guard let dc = userInfo["dc"] as? [String: Any] else { return nil }
+        tipo = dc["tipo"] as? String ?? "geral"
+        url = dc["url"] as? String
+        anel = (dc["anel"] as? String).flatMap(Situacao.init(rawValue:))
+        conversa = dc["conversa"] as? String
+        midia = AvisoDC.endereco(dc["midia"])
+        if let p = dc["pessoa"] as? [String: Any], let nome = p["nome"] as? String, !nome.isEmpty {
+            pessoa = Pessoa(id: p["id"] as? String ?? nome, nome: nome, foto: AvisoDC.endereco(p["foto"]))
+        } else {
+            pessoa = nil
+        }
+        let geral = AvisoDC.assinatura(dc["a"])
+        acoes = (dc["acoes"] as? [[String: Any]] ?? []).compactMap { a in
+            guard let id = a["id"] as? String, let titulo = a["t"] as? String, !titulo.isEmpty else { return nil }
+            return Acao(id: id, titulo: titulo, acao: a["ac"] as? String ?? "", pedeTexto: a["in"] as? Bool ?? false,
+                        abre: a["ab"] as? Bool ?? false, url: a["url"] as? String,
+                        assinatura: AvisoDC.assinatura(a["a"]) ?? geral)
+        }
+        if let c = dc["cartao"] as? [String: Any], let pede = c["pd"] as? String, !pede.isEmpty {
+            let passos = (c["pn"] as? [String]).flatMap { $0.count == 4 ? $0 : nil } ?? AvisoDC.passosPadrao
+            let passo = (c["ps"] as? Int).flatMap { (0..<passos.count).contains($0) ? $0 : nil }
+            cartao = Cartao(rotuloPede: c["rp"] as? String ?? "O que pede", pede: pede, passo: passo, passos: passos,
+                            detalhes: (c["dt"] as? [[String]] ?? []).filter { $0.count == 2 }.prefix(4).map { $0 },
+                            resposta: (c["rs"] as? String).flatMap { $0.isEmpty ? nil : $0 },
+                            linhas: (c["ln"] as? [[String]] ?? []).filter { $0.count == 2 }.prefix(4).map { $0 },
+                            meta: c["mt"] as? String)
+        } else {
+            cartao = nil
+        }
+    }
+
+    private static func endereco(_ valor: Any?) -> URL? {
+        guard let texto = valor as? String, let url = URL(string: texto), url.scheme == "https" else { return nil }
+        return url
+    }
+
+    private static func assinatura(_ valor: Any?) -> Assinatura? {
+        guard let a = valor as? [String: Any], let alvo = a["alvo"] as? String, let s = a["s"] as? String else { return nil }
+        guard let e = (a["e"] as? Int) ?? (a["e"] as? NSNumber)?.intValue else { return nil }
+        return Assinatura(alvo: alvo, e: e, s: s)
+    }
+
+    /// Os botões que aparecem ao segurar o aviso, na ordem do servidor.
+    var botoes: [UNNotificationAction] {
+        acoes.prefix(6).map { a in
+            if a.pedeTexto {
+                return UNTextInputNotificationAction(identifier: a.id, title: a.titulo, options: [],
+                                                     textInputButtonTitle: "Enviar", textInputPlaceholder: "Escreva aqui")
+            }
+            return UNNotificationAction(identifier: a.id, title: a.titulo, options: a.abre ? [.foreground] : [])
+        }
+    }
+
+    func acao(_ id: String) -> Acao? { acoes.first { $0.id == id } }
+}
+
+/// As categorias fixas. Nas que têm cartão, os botões de cada aviso vêm do próprio aviso (CartaoController).
+enum CategoriasDC {
+    static let comCartao = ["DC_DEMANDA", "DC_IA", "DC_AGENTE", "DC_RASCUNHO"]
+
+    static var todas: Set<UNNotificationCategory> {
+        let responder = UNTextInputNotificationAction(identifier: "DC_RESPONDER", title: "Responder", options: [],
+                                                      textInputButtonTitle: "Enviar", textInputPlaceholder: "Escreva aqui")
+        let deixa = UNNotificationAction(identifier: "DC_DEIXA", title: "Deixa comigo (a IA resolve)", options: [])
+        let abrir = UNNotificationAction(identifier: "DC_ABRIR", title: "Abrir no painel", options: [.foreground])
+        let chat = UNNotificationCategory(identifier: "DC_CHAT", actions: [responder, deixa, abrir], intentIdentifiers: [], options: [])
+        let resto = (comCartao + ["DC_GERAL"]).map {
+            UNNotificationCategory(identifier: $0, actions: [abrir], intentIdentifiers: [], options: [])
+        }
+        return Set([chat] + resto)
+    }
+}
+
+/// A foto da pessoa (ou a carinha do agente) com o anel colorido da situação.
+/// Sem foto, as iniciais num círculo, como o painel faz.
+enum Avatar {
+    static func desenhar(foto: UIImage?, nome: String, anel: Situacao?, lado: CGFloat = 192) -> UIImage {
+        let formato = UIGraphicsImageRendererFormat()
+        formato.scale = 1
+        formato.opaque = false
+        return UIGraphicsImageRenderer(size: CGSize(width: lado, height: lado), format: formato).image { ctx in
+            let todo = CGRect(x: 0, y: 0, width: lado, height: lado)
+            var dentro = todo
+            if let anel {
+                let grossura = lado * 0.06
+                let aro = todo.insetBy(dx: grossura / 2, dy: grossura / 2)
+                anel.cor.setStroke()
+                let caminho = UIBezierPath(ovalIn: aro)
+                caminho.lineWidth = grossura
+                caminho.stroke()
+                dentro = todo.insetBy(dx: lado * 0.13, dy: lado * 0.13)
+            }
+            ctx.cgContext.saveGState()
+            UIBezierPath(ovalIn: dentro).addClip()
+            if let foto {
+                let escala = max(dentro.width / foto.size.width, dentro.height / foto.size.height)
+                let tamanho = CGSize(width: foto.size.width * escala, height: foto.size.height * escala)
+                foto.draw(in: CGRect(x: dentro.midX - tamanho.width / 2, y: dentro.midY - tamanho.height / 2,
+                                     width: tamanho.width, height: tamanho.height))
+            } else {
+                corDoNome(nome).setFill()
+                UIRectFill(dentro)
+                let texto = iniciais(nome) as NSString
+                let fonte = UIFont.systemFont(ofSize: dentro.width * 0.38, weight: .semibold)
+                let atributos: [NSAttributedString.Key: Any] = [.font: fonte, .foregroundColor: UIColor.white]
+                let medida = texto.size(withAttributes: atributos)
+                texto.draw(at: CGPoint(x: dentro.midX - medida.width / 2, y: dentro.midY - medida.height / 2), withAttributes: atributos)
+            }
+            ctx.cgContext.restoreGState()
+        }
+    }
+
+    static func iniciais(_ nome: String) -> String {
+        let partes = nome.split(separator: "·").first.map(String.init) ?? nome
+        let palavras = partes.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).filter { !$0.isEmpty }
+        let letras = palavras.prefix(2).compactMap { $0.first }.map { String($0).uppercased() }
+        return letras.isEmpty ? "DC" : letras.joined()
+    }
+
+    private static func corDoNome(_ nome: String) -> UIColor {
+        let paleta: [UIColor] = [
+            UIColor(red: 0.35, green: 0.40, blue: 0.55, alpha: 1), UIColor(red: 0.45, green: 0.36, blue: 0.55, alpha: 1),
+            UIColor(red: 0.30, green: 0.48, blue: 0.47, alpha: 1), UIColor(red: 0.55, green: 0.42, blue: 0.32, alpha: 1),
+        ]
+        let soma = nome.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xffff }
+        return paleta[soma % paleta.count]
+    }
+}
+
+/// Baixa uma imagem curta para o aviso (foto, carinha, foto que mandaram). Sem sessão: só endereços assinados.
+enum Baixar {
+    static func dados(_ url: URL?, limite: TimeInterval = 8) async -> Data? {
+        guard let url else { return nil }
+        var pedido = URLRequest(url: url, cachePolicy: .returnCacheDataElseLoad, timeoutInterval: limite)
+        pedido.setValue("image/*", forHTTPHeaderField: "Accept")
+        guard let (dados, resposta) = try? await URLSession.shared.data(for: pedido),
+              (resposta as? HTTPURLResponse)?.statusCode == 200, dados.count < 8_000_000 else { return nil }
+        return dados
+    }
+
+    static func imagem(_ url: URL?) async -> UIImage? {
+        await dados(url).flatMap(UIImage.init(data:))
+    }
+}

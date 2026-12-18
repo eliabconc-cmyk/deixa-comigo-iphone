@@ -64,7 +64,18 @@ final class PainelController: UIViewController, WKNavigationDelegate, WKUIDelega
             erro.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 28),
             erro.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -28)
         ])
-        recarregar()
+        NotificationCenter.default.addObserver(self, selector: #selector(abrirDoAviso),
+                                               name: .abrirEnderecoDoAviso, object: nil)
+        // O login pode acontecer dentro do painel sem trocar de página: confere de novo ao voltar ao app.
+        NotificationCenter.default.addObserver(self, selector: #selector(voltouAoApp),
+                                               name: UIApplication.didBecomeActiveNotification, object: nil)
+        if let caminho = RegistroDeAvisos.shared.consumirPendente(), let url = enderecoDoAviso(caminho) {
+            erro.isHidden = true
+            carregando.startAnimating()
+            web.load(URLRequest(url: url))
+        } else {
+            recarregar()
+        }
     }
 
     @objc private func recarregar() {
@@ -75,6 +86,35 @@ final class PainelController: UIViewController, WKNavigationDelegate, WKUIDelega
         web.load(URLRequest(url: destino))
     }
 
+    /// Tocar num aviso abre o item dele no painel (a conversa, a demanda, a tarefa).
+    @objc private func abrirDoAviso() {
+        guard isViewLoaded, let caminho = RegistroDeAvisos.shared.consumirPendente(),
+              let url = enderecoDoAviso(caminho) else { return }
+        erro.isHidden = true
+        web.isHidden = false
+        web.load(URLRequest(url: url))
+    }
+
+    /// Só endereços do próprio painel: um caminho ("/ia?tarefa=1") ou um endereço completo dele.
+    func enderecoDoAviso(_ caminho: String) -> URL? {
+        if caminho.hasPrefix("/"), let url = URL(string: caminho, relativeTo: politica.painel)?.absoluteURL {
+            return politica.ePainel(url) ? url : nil
+        }
+        guard let url = URL(string: caminho), politica.ePainel(url) else { return nil }
+        return url
+    }
+
+    @objc private func voltouAoApp() { lerSessao() }
+
+    /// O login do painel, para os avisos chegarem a este iPhone e os botões funcionarem com o app fechado.
+    private func lerSessao() {
+        guard web.url.map(politica.ePainel) == true else { return }
+        web.evaluateJavaScript("localStorage.getItem('dc_token')") { valor, erro in
+            guard erro == nil else { return }
+            RegistroDeAvisos.shared.sessao(valor as? String)
+        }
+    }
+
     private func mostrarErro() {
         carregando.stopAnimating()
         web.isHidden = true
@@ -83,6 +123,7 @@ final class PainelController: UIViewController, WKNavigationDelegate, WKUIDelega
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         carregando.stopAnimating()
+        lerSessao()
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {

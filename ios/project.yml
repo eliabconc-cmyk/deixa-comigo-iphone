@@ -6,20 +6,48 @@ options:
 settings:
   base:
     SWIFT_VERSION: '5.0'
-    MARKETING_VERSION: '0.3.1'
+    MARKETING_VERSION: '0.4.0'
     CURRENT_PROJECT_VERSION: '3'
     CODE_SIGN_STYLE: Automatic
 targets:
   DeixaComigo:
     type: application
     platform: iOS
-    sources: [Sources, Assets.xcassets, PrivacyInfo.xcprivacy]
+    sources: [Sources, Compartilhado, Assets.xcassets, PrivacyInfo.xcprivacy]
+    dependencies:
+      - target: Avisos
+      - target: Cartao
     settings:
       base:
         TARGETED_DEVICE_FAMILY: '1'
         PRODUCT_BUNDLE_IDENTIFIER: br.deixacomigo.app
         INFOPLIST_FILE: Info.plist
+        CODE_SIGN_ENTITLEMENTS: DeixaComigo.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  # Avisos: foto de quem falou com o anel da situação (roda antes de cada aviso aparecer).
+  Avisos:
+    type: app-extension
+    platform: iOS
+    sources: [Avisos, Compartilhado]
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: '1'
+        PRODUCT_BUNDLE_IDENTIFIER: br.deixacomigo.app.avisos
+        INFOPLIST_FILE: Avisos/Info.plist
+        APPLICATION_EXTENSION_API_ONLY: YES
+  # Cartão: o que abre ao segurar o aviso (o que a pessoa pede, a etapa, os detalhes e a resposta pronta).
+  Cartao:
+    type: app-extension
+    platform: iOS
+    sources: [Cartao, Compartilhado]
+    dependencies:
+      - sdk: UserNotificationsUI.framework
+    settings:
+      base:
+        TARGETED_DEVICE_FAMILY: '1'
+        PRODUCT_BUNDLE_IDENTIFIER: br.deixacomigo.app.cartao
+        INFOPLIST_FILE: Cartao/Info.plist
+        APPLICATION_EXTENSION_API_ONLY: YES
   DeixaComigoTests:
     type: bundle.unit-test
     platform: iOS
@@ -27,6 +55,7 @@ targets:
       - Tests
       - Sources/PoliticaDeNavegacao.swift
       - Sources/NotificacoesLocais.swift
+      - Compartilhado/AvisoDC.swift
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
