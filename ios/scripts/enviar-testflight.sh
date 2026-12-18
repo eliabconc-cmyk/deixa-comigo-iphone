@@ -26,11 +26,13 @@ auth=(-allowProvisioningUpdates
 
 xcodegen generate
 rm -rf build/DeixaComigo.xcarchive build/envio
+# Monta sem assinar: assinar no archive pede perfil de desenvolvimento, que exige um
+# iPhone cadastrado na equipe. A assinatura de distribuição sai na exportação (nuvem).
 xcodebuild -project DeixaComigo.xcodeproj -scheme DeixaComigo \
   -configuration Release -destination 'generic/platform=iOS' \
   -archivePath build/DeixaComigo.xcarchive \
-  DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic \
-  CURRENT_PROJECT_VERSION="$numero" "${auth[@]}" archive
+  DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGNING_ALLOWED=NO \
+  CURRENT_PROJECT_VERSION="$numero" archive
 
 python3 scripts/conferir-app.py build/DeixaComigo.xcarchive/Products/Applications/DeixaComigo.app "$numero"
 
