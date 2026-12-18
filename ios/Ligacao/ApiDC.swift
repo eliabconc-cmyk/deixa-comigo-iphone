@@ -71,8 +71,9 @@ enum ApiDC {
     static func chamar(_ caminho: String, metodo: String = "GET", corpo: [String: Any]? = nil,
                        tempo: TimeInterval = 25) async throws -> Data {
         let r = try pedido(caminho, metodo: metodo, corpo: corpo, tempo: tempo)
-        let dados: Data, resposta: URLResponse
-        do { (dados, resposta) = try await URLSession.shared.data(for: r) } catch { throw Falha.semInternet }
+        let par: (Data, URLResponse)
+        do { par = try await URLSession.shared.data(for: r) } catch { throw Falha.semInternet }
+        let (dados, resposta) = par
         let codigo = (resposta as? HTTPURLResponse)?.statusCode ?? 0
         if codigo == 401 { throw Falha.semLogin }
         guard (200..<300).contains(codigo) else {

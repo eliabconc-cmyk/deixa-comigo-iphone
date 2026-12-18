@@ -145,8 +145,8 @@ final class FolhaModelo: ObservableObject {
         }
         if tem(.pdf) || tem(.movie) || tem(.spreadsheet) || tem(.presentation) || tem(.text) && !tem(.plainText) || tem(.data) && !tem(.url) && !tem(.plainText) {
             let tipo: UTType = tem(.pdf) ? .pdf : tem(.movie) ? .movie : .data
-            if let (dados, nome) = await carregarArquivo(p, tipo) {
-                return Conteudo(tipo: .arquivo, nome: nome, dados: dados)
+            if let arquivo = await carregarArquivo(p, tipo) {
+                return Conteudo(tipo: .arquivo, nome: arquivo.1, dados: arquivo.0)
             }
         }
         if tem(.url), let url = await carregarItem(p, .url) as? URL {
@@ -177,7 +177,7 @@ final class FolhaModelo: ObservableObject {
         await withCheckedContinuation { c in
             _ = p.loadFileRepresentation(forTypeIdentifier: t.identifier) { url, _ in
                 guard let url, let dados = try? Data(contentsOf: url) else { c.resume(returning: nil); return }
-                c.resume(returning: (dados, p.suggestedName.flatMap { n in url.pathExtension.isEmpty ? n : "\(n).\(url.pathExtension)" } ?? url.lastPathComponent))
+                c.resume(returning: (dados, p.suggestedName.map { n in url.pathExtension.isEmpty ? n : "\(n).\(url.pathExtension)" } ?? url.lastPathComponent))
             }
         }
     }
