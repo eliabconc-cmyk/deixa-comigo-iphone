@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       versao:
-        description: Número da compilação já enviada
+        description: Número da compilação já enviada (ou reenviar-convite)
         required: true
 permissions:
   contents: read

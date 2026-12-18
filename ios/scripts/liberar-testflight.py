@@ -48,6 +48,20 @@ def grupo_interno(grupos):
     return internos[0]
 
 
+def reenviar_convite():
+    """Pede à Apple um novo e-mail de convite para cada testador do grupo interno."""
+    apps = chamar('GET', '/apps', consulta={'filter[bundleId]': BUNDLE})['data']
+    if len(apps) != 1:
+        sys.exit('App não encontrado pelo identificador.')
+    grupo = grupo_interno(chamar('GET', f'/apps/{apps[0]["id"]}/betaGroups', consulta={'limit': 50})['data'])
+    testadores = chamar('GET', f'/betaGroups/{grupo["id"]}/betaTesters', consulta={'limit': 50})['data']
+    for t in testadores:
+        chamar('POST', '/betaTesterInvitations', {'data': {'type': 'betaTesterInvitations', 'relationships': {
+            'app': {'data': {'type': 'apps', 'id': apps[0]['id']}},
+            'betaTester': {'data': {'type': 'betaTesters', 'id': t['id']}}}}})
+    print(f'Convite reenviado a {len(testadores)} testador(es) do grupo interno.')
+
+
 def main(versao, espera_min=40):
     apps = chamar('GET', '/apps', consulta={'filter[bundleId]': BUNDLE})['data']
     if len(apps) != 1:
@@ -79,4 +93,7 @@ def main(versao, espera_min=40):
 
 
 if __name__ == '__main__':
-    main(sys.argv[1])
+    if sys.argv[1] == 'reenviar-convite':
+        reenviar_convite()
+    else:
+        main(sys.argv[1])
