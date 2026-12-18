@@ -52,6 +52,7 @@ final class ResumoDoApp {
     }
 
     func atualizar() async {
+        await ResumoDoApp.mandarEnderecosDaIlha()
         guard let p = try? await ApiDC.painel() else { return }
         let mudou = p != ultimo
         ultimo = p
@@ -91,9 +92,78 @@ final class ResumoDoApp {
             for outra in atuais where outra.id != a.id { await outra.end(nil, dismissalPolicy: .immediate) }
         } else {
             for a in atuais { await a.end(nil, dismissalPolicy: .immediate) }
-            _ = try? Activity.request(attributes: TrabalhoAtributos(url: t.url ?? "/ia"), content: conteudo, pushType: nil)
+            if let nova = try? Activity.request(attributes: TrabalhoAtributos(url: t.url ?? "/ia"), content: conteudo, pushType: .token) {
+                ResumoDoApp.observar(nova)
+            }
         }
         #endif
+    }
+
+    // MARK: - Ilha ao vivo pelo servidor (etapa 2, DC 4637)
+
+    /// Liga ao abrir o app (também quando o iOS o acorda em segundo plano): manda ao servidor o endereço para
+    /// começar a ilha sozinho (iOS 17.2+) e o de cada ilha aberta, para ela mudar com o app fechado.
+    nonisolated static func ligarIlhaPorPush() {
+        #if canImport(ActivityKit)
+        guard #available(iOS 16.2, *) else { return }
+        if #available(iOS 17.2, *) {
+            Task {
+                for await dados in Activity<TrabalhoAtributos>.pushToStartTokenUpdates {
+                    guardarEndereco(tipo: "inicio", token: dados, url: nil)
+                }
+            }
+        }
+        Task {
+            for a in Activity<TrabalhoAtributos>.activities { observar(a) }
+            for await a in Activity<TrabalhoAtributos>.activityUpdates { observar(a) }
+        }
+        #endif
+    }
+
+    #if canImport(ActivityKit)
+    @available(iOS 16.2, *)
+    nonisolated static func observar(_ a: Activity<TrabalhoAtributos>) {
+        Task {
+            for await dados in a.pushTokenUpdates {
+                guardarEndereco(tipo: "atividade", token: dados, url: a.attributes.url)
+            }
+        }
+    }
+    #endif
+
+    private nonisolated static let chaveDosEnderecos = "dc.ilha.enderecos"
+
+    nonisolated static func guardarEndereco(tipo: String, token: Data, url: String?) {
+        let hex = token.map { String(format: "%02x", $0) }.joined()
+        var lista = UserDefaults.standard.array(forKey: chaveDosEnderecos) as? [[String: String]] ?? []
+        lista.removeAll { $0["token"] == hex || ($0["tipo"] == "inicio" && tipo == "inicio") }
+        var item = ["tipo": tipo, "token": hex]
+        if let url { item["url"] = url }
+        lista.append(item)
+        UserDefaults.standard.set(Array(lista.suffix(10)), forKey: chaveDosEnderecos)
+        Task { await mandarEnderecosDaIlha() }
+    }
+
+    /// Manda os endereços que ainda não chegaram ao servidor (sem login ou sem internet, tenta de novo depois).
+    nonisolated static func mandarEnderecosDaIlha() async {
+        let lista = UserDefaults.standard.array(forKey: chaveDosEnderecos) as? [[String: String]] ?? []
+        guard !lista.isEmpty else { return }
+        #if DEBUG
+        let ambiente = "desenvolvimento"
+        #else
+        let ambiente = "producao"
+        #endif
+        var sobram: [[String: String]] = []
+        for item in lista {
+            var corpo: [String: Any] = ["tipo": item["tipo"] ?? "", "token": item["token"] ?? "", "ambiente": ambiente]
+            if let url = item["url"] { corpo["url"] = url }
+            do { _ = try await ApiDC.chamar("v1/app/iphone/ilha", metodo: "POST", corpo: corpo, tempo: 15) }
+            catch ApiDC.Falha.servidor(_) { /* recusado: não insiste */ }
+            catch { sobram.append(item) }
+        }
+        let atual = UserDefaults.standard.array(forKey: chaveDosEnderecos) as? [[String: String]] ?? []
+        let enviados = Set(lista.compactMap { $0["token"] }).subtracting(sobram.compactMap { $0["token"] })
+        UserDefaults.standard.set(atual.filter { !enviados.contains($0["token"] ?? "") }, forKey: chaveDosEnderecos)
     }
 }
 
