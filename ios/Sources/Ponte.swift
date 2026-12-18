@@ -91,7 +91,7 @@ extension PainelController {
             tela = UIHostingController(rootView: TelaDosLugares { [weak self] in self?.dismiss(animated: true) })
         default: return
         }
-        let mostrar = { [weak self] in self?.present(tela, animated: true) }
+        let mostrar: () -> Void = { [weak self] in self?.present(tela, animated: true) }
         if let aberta = presentedViewController {
             aberta.dismiss(animated: false, completion: mostrar)
         } else {
