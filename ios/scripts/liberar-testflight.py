@@ -25,7 +25,7 @@ def token():
                       headers={'kid': os.environ['ASC_KEY_ID'], 'typ': 'JWT'})
 
 
-def chamar(metodo, caminho, corpo=None, consulta=None):
+def chamar(metodo, caminho, corpo=None, consulta=None, repetir_404=0):
     url = API + caminho + ('?' + urllib.parse.urlencode(consulta) if consulta else '')
     dados = json.dumps(corpo).encode() if corpo is not None else None
     req = urllib.request.Request(url, data=dados, method=metodo,
@@ -36,6 +36,10 @@ def chamar(metodo, caminho, corpo=None, consulta=None):
             texto = r.read()
             return json.loads(texto) if texto else {}
     except urllib.error.HTTPError as e:
+        if e.code == 404 and repetir_404 > 0:
+            # Logo depois de VALID a Apple ainda pode não achar a compilação (DC 4632).
+            time.sleep(30)
+            return chamar(metodo, caminho, corpo, consulta, repetir_404 - 1)
         erros = json.loads(e.read() or b'{}').get('errors', [])
         sys.exit(f'Apple recusou {metodo} {caminho.split("/")[1]}: {e.code} '
                  + '; '.join(x.get('code', '') + ' ' + x.get('detail', '') for x in erros))
@@ -86,7 +90,7 @@ def main(versao, espera_min=40):
     testadores = chamar('GET', f'/betaGroups/{grupo["id"]}/betaTesters', consulta={'limit': 50})['data']
     print(f'Grupo interno com {len(testadores)} testador(es).')
     chamar('POST', f'/betaGroups/{grupo["id"]}/relationships/builds',
-           {'data': [{'type': 'builds', 'id': build}]})
+           {'data': [{'type': 'builds', 'id': build}]}, repetir_404=20)
     detalhe = chamar('GET', f'/builds/{build}/buildBetaDetail')['data']['attributes']
     print('Teste interno:', detalhe.get('internalBuildState'))
     print('Teste externo:', detalhe.get('externalBuildState'), '(não usado)')
