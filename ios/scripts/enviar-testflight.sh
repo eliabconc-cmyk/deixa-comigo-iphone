@@ -46,10 +46,26 @@ cat > build/permissoes.plist <<PLIST
 <dict>
   <key>aps-environment</key><string>production</string>
   <key>com.apple.developer.usernotifications.communication</key><true/>
+  <key>keychain-access-groups</key><array><string>${APPLE_TEAM_ID}.br.deixacomigo.app</string></array>
 </dict>
 </plist>
 PLIST
-for ext in "$app"/PlugIns/*.appex; do codesign --force --sign - "$ext"; done
+# Compartilhar e Widgets leem o login do painel pelo mesmo grupo do Keychain (DC 4637).
+cat > build/permissoes-extensao.plist <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>keychain-access-groups</key><array><string>${APPLE_TEAM_ID}.br.deixacomigo.app</string></array>
+</dict>
+</plist>
+PLIST
+for ext in "$app"/PlugIns/*.appex; do
+  case "$(basename "$ext")" in
+    Compartilhar.appex|Widgets.appex) codesign --force --sign - --entitlements build/permissoes-extensao.plist "$ext" ;;
+    *) codesign --force --sign - "$ext" ;;
+  esac
+done
 codesign --force --sign - --entitlements build/permissoes.plist "$app"
 
 exportar() {

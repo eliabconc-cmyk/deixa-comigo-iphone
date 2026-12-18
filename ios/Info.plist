@@ -19,6 +19,17 @@
     <key>NSMicrophoneUsageDescription</key><string>Para gravar seus áudios e pedidos por voz no Deixa Comigo quando você tocar no microfone.</string>
     <key>NSCameraUsageDescription</key><string>Para tirar uma foto e anexar à conversa quando você escolher usar a câmera.</string>
     <key>NSUserActivityTypes</key><array><string>INSendMessageIntent</string></array>
+    <key>CFBundleDevelopmentRegion</key><string>pt-BR</string>
+    <key>NSSupportsLiveActivities</key><true/>
+    <key>NSFaceIDUsageDescription</key><string>Para proteger o Deixa Comigo com o Face ID, quando você ligar isso nos Ajustes.</string>
+    <key>DCAppIdentifierPrefix</key><string>$(AppIdentifierPrefix)</string>
+    <key>UIBackgroundModes</key><array><string>fetch</string></array>
+    <key>BGTaskSchedulerPermittedIdentifiers</key><array><string>br.deixacomigo.app.atualizar</string></array>
+    <key>CFBundleURLTypes</key>
+    <array><dict>
+        <key>CFBundleURLName</key><string>br.deixacomigo.app</string>
+        <key>CFBundleURLSchemes</key><array><string>deixacomigo</string></array>
+    </dict></array>
     <key>DCPanelURL</key><string>https://deixa-comigo-eliab.vercel.app</string>
     <key>DCAPIURL</key><string>https://deixacomigo-api.187.77.59.14.sslip.io</string>
 </dict>
