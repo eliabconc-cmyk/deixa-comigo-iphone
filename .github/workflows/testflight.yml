@@ -1,0 +1,45 @@
+name: iPhone - compilação e TestFlight interno
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: iphone-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verificar:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Preparar gerador do projeto
+        run: brew install xcodegen
+      - name: Compilar para iPhone e testar no simulador
+        run: bash ios/scripts/verificar-macos.sh
+  testflight:
+    # Só o dono, só à mão, só neste repositório. Uma atualização de código não autoriza outra distribuição.
+    needs: verificar
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository == 'eliabconc-cmyk/deixa-comigo-iphone' &&
+      github.actor == 'eliabconc-cmyk'
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Preparar gerador do projeto
+        run: brew install xcodegen
+      - name: Assinar e enviar ao TestFlight
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          NUMERO_BUILD: ${{ github.run_number }}${{ github.run_attempt }}
+        run: bash ios/scripts/enviar-testflight.sh

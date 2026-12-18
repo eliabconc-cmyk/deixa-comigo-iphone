@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Assina na conta paga do titular e envia uma versão ao TestFlight.
+# Não publica na App Store: a versão só aparece para os testadores internos.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+if [[ $(uname -s) != Darwin ]]; then
+  echo 'O envio ao TestFlight exige macOS com Xcode.' >&2
+  exit 2
+fi
+: "${ASC_KEY_ID:?falta ASC_KEY_ID}" "${ASC_ISSUER_ID:?falta ASC_ISSUER_ID}"
+: "${ASC_KEY_P8:?falta ASC_KEY_P8}" "${APPLE_TEAM_ID:?falta APPLE_TEAM_ID}"
+command -v xcodegen >/dev/null
+source scripts/selecionar-xcode.sh
+
+pasta_chave=$(mktemp -d)
+trap 'rm -rf "$pasta_chave"' EXIT
+chave="$pasta_chave/AuthKey_${ASC_KEY_ID}.p8"
+(umask 077; printf '%s\n' "$ASC_KEY_P8" > "$chave")
+
+# Número da versão sempre crescente: o da execução da CI, ou a hora em uso manual.
+numero="${NUMERO_BUILD:-${GITHUB_RUN_NUMBER:-$(date +%s)}}"
+auth=(-allowProvisioningUpdates
+  -authenticationKeyPath "$chave"
+  -authenticationKeyID "$ASC_KEY_ID"
+  -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+
+xcodegen generate
+rm -rf build/DeixaComigo.xcarchive build/envio
+xcodebuild -project DeixaComigo.xcodeproj -scheme DeixaComigo \
+  -configuration Release -destination 'generic/platform=iOS' \
+  -archivePath build/DeixaComigo.xcarchive \
+  DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic \
+  CURRENT_PROJECT_VERSION="$numero" "${auth[@]}" archive
+
+python3 scripts/conferir-app.py build/DeixaComigo.xcarchive/Products/Applications/DeixaComigo.app "$numero"
+
+cat > build/ExportOptions.plist <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>method</key><string>app-store-connect</string>
+  <key>destination</key><string>upload</string>
+  <key>teamID</key><string>${APPLE_TEAM_ID}</string>
+  <key>signingStyle</key><string>automatic</string>
+  <key>uploadSymbols</key><true/>
+  <key>manageAppVersionAndBuildNumber</key><false/>
+  <key>testFlightInternalTestingOnly</key><true/>
+</dict>
+</plist>
+PLIST
+xcodebuild -exportArchive -archivePath build/DeixaComigo.xcarchive \
+  -exportOptionsPlist build/ExportOptions.plist -exportPath build/envio "${auth[@]}"
+echo "Versão ${numero} enviada ao TestFlight (só testadores internos)."
