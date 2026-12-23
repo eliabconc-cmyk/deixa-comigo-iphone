@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   verificar:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -27,7 +27,7 @@ jobs:
       github.event_name == 'workflow_dispatch' &&
       github.repository == 'eliabconc-cmyk/deixa-comigo-iphone' &&
       github.actor == 'eliabconc-cmyk'
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
