@@ -122,4 +122,21 @@ final class AvisoDaIaTests: XCTestCase {
         Thread.sleep(forTimeInterval: 2)
         foto("8-fechados")
     }
+
+    /// Diagnóstico da miniatura: G simples; J simples com PNG pequeno; S com o estilo de mensagem; A como sai no app.
+    func testMiniatura() throws {
+        let ac: [[String: Any]] = [["id": "DC_OP0", "t": "Está ok", "ac": "concluir"], escrever(), abrir]
+        try comecar(["A", "S", "J", "G"].enumerated().map { i, v in
+            var a = aviso("Jeito \(v)", "Com miniatura", id: 10 + i, anel: "ok", icone: "vendas", imagem: true, ia: ["st": "Falta só seu ok", "f": "Pronto"], acoes: ac, em: 26 + Double(i) * 8)
+            a["variante"] = v
+            return a
+        })
+        for v in ["A", "S", "J", "G"] {
+            _ = achar("Jeito \(v)", 80)
+            foto("9-\(v)")
+        }
+        segurar("Jeito G")
+        Thread.sleep(forTimeInterval: 2)
+        foto("9-G-aberto")
+    }
 }

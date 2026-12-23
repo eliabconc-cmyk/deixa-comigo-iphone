@@ -21,6 +21,14 @@ enum EnsaioDeAviso {
         }
     }
 
+    private static func png() -> UNNotificationAttachment? {
+        let f = UIGraphicsImageRendererFormat(); f.scale = 1
+        let dados = UIGraphicsImageRenderer(size: CGSize(width: 200, height: 200), format: f).pngData { c in UIColor.orange.setFill(); c.fill(CGRect(x: 0, y: 0, width: 200, height: 200)) }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".png")
+        try? dados.write(to: url)
+        return try? UNNotificationAttachment(identifier: "png", url: url)
+    }
+
     static func comecar() {
         guard let texto = ProcessInfo.processInfo.environment["ENSAIO_AVISOS"], let dados = texto.data(using: .utf8),
               let avisos = try? JSONSerialization.jsonObject(with: dados) as? [[String: Any]] else { return }
@@ -35,10 +43,14 @@ enum EnsaioDeAviso {
                 c.threadIdentifier = a["fio"] as? String ?? "ensaio-\(i)"
                 c.userInfo = ["dc": a["dc"] ?? [:], "dcEnsaio": true]
                 guard let dc = AvisoDC(userInfo: c.userInfo) else { continue }
-                if a["imagem"] as? Bool == true, let anexo = VestirAviso.anexar(pagina()) { c.attachments = [anexo] }
-                let pronto = await VestirAviso.vestir(c, dc)
+                let v = a["variante"] as? String
+                if a["imagem"] as? Bool == true, let anexo = v == "J" ? png() : VestirAviso.anexar(pagina()) { c.attachments = [anexo] }
+                if v == "G" || v == "J" || v == "S" { c.categoryIdentifier = "" }
+                let pronto = v == "G" || v == "J" ? c : await VestirAviso.vestir(c, dc)
                 let quando = UNTimeIntervalNotificationTrigger(timeInterval: a["em"] as? Double ?? Double(4 + i), repeats: false)
-                try? await centro.add(UNNotificationRequest(identifier: "ensaio-\(i)", content: pronto, trigger: quando))
+                do { try await centro.add(UNNotificationRequest(identifier: "ensaio-\(i)", content: pronto, trigger: quando)) } catch { NSLog("[ensaio] add: %@", String(describing: error)) }
+                let guardado = await centro.pendingNotificationRequests().first { $0.identifier == "ensaio-\(i)" }?.content
+                NSLog("[ensaio] %@ mandei %d anexos, guardou %d em %@, categoria %@", v ?? "-", pronto.attachments.count, guardado?.attachments.count ?? -1, guardado?.attachments.first?.url.path ?? "-", guardado?.categoryIdentifier ?? "-")
             }
         }
     }

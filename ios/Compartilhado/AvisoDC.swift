@@ -192,11 +192,14 @@ enum CategoriasDC {
         return UNNotificationCategory(identifier: comImagem + String(soma, radix: 36), actions: dc.botoes, intentIdentifiers: [], options: [])
     }
 
-    /// Registra sem perder as categorias dos avisos que ainda estão na tela (senão eles ficariam sem botões).
+    /// Registra sem perder as categorias de avisos já recebidos ou a caminho (senão eles ficariam sem botões).
     static func registrar(_ nova: UNNotificationCategory? = nil) async {
         let centro = UNUserNotificationCenter.current()
-        let naTela = Set(await centro.deliveredNotifications().map(\.request.content.categoryIdentifier))
-        let guardadas = await centro.notificationCategories().filter { $0.identifier.hasPrefix(comImagem) && naTela.contains($0.identifier) && $0.identifier != nova?.identifier }
+        var guardadas = await centro.notificationCategories().filter { $0.identifier.hasPrefix(comImagem) && $0.identifier != nova?.identifier }
+        if guardadas.count > 40 {
+            let naTela = Set(await centro.deliveredNotifications().map(\.request.content.categoryIdentifier))
+            guardadas = guardadas.filter { naTela.contains($0.identifier) }
+        }
         centro.setNotificationCategories(todas.union(guardadas).union(nova.map { [$0] } ?? []))
         // Ler de volta garante que o iPhone já gravou antes de o aviso aparecer.
         _ = await centro.notificationCategories()
