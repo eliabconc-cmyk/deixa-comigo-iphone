@@ -62,6 +62,15 @@ struct AvisoDC {
         let meta: String?
     }
 
+    /// Aviso da IA na forma "Com a imagem" (DC 5101): a pergunta, o que ficou pronto e o texto do campo.
+    struct Trabalho: Equatable {
+        let projeto: String?
+        let situacao: String
+        let pergunta: String?
+        let feito: String?
+        let dica: String
+    }
+
     let tipo: String
     let url: String?
     let anel: Situacao?
@@ -70,6 +79,7 @@ struct AvisoDC {
     let midia: URL?
     let acoes: [Acao]
     let cartao: Cartao?
+    let trabalho: Trabalho?
     /// Conversas que ele já leu em outro lugar: os avisos delas saem da tela (DC 5101).
     let limpar: [String]
 
@@ -106,6 +116,19 @@ struct AvisoDC {
         } else {
             cartao = nil
         }
+        let situacaoDoAnel = anel?.rotulo ?? ""
+        if let i = dc["ia"] as? [String: Any] {
+            trabalho = Trabalho(projeto: AvisoDC.texto(i["p"]), situacao: AvisoDC.texto(i["st"]) ?? situacaoDoAnel,
+                                pergunta: AvisoDC.texto(i["q"]), feito: AvisoDC.texto(i["f"]),
+                                dica: AvisoDC.texto(i["pl"]) ?? "Escreva para a IA")
+        } else {
+            trabalho = nil
+        }
+    }
+
+    private static func texto(_ valor: Any?) -> String? {
+        guard let t = valor as? String, !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return t
     }
 
     private static func endereco(_ valor: Any?) -> URL? {
@@ -121,21 +144,66 @@ struct AvisoDC {
 
     /// Os botões que aparecem ao segurar o aviso, na ordem do servidor.
     var botoes: [UNNotificationAction] {
-        acoes.prefix(6).map { a in
+        let temOk = acoes.contains { $0.acao == "concluir" }
+        return acoes.prefix(6).map { a in
+            let icone = Self.icone(a).map(UNNotificationActionIcon.init(systemImageName:))
             if a.pedeTexto {
-                return UNTextInputNotificationAction(identifier: a.id, title: a.titulo, options: [],
-                                                     textInputButtonTitle: "Enviar", textInputPlaceholder: "Escreva aqui")
+                // Com "Está ok" ao lado, escrever é pedir um ajuste.
+                return UNTextInputNotificationAction(identifier: a.id, title: temOk ? "Pedir ajuste" : a.titulo, options: [], icon: icone,
+                                                     textInputButtonTitle: "Enviar", textInputPlaceholder: trabalho?.dica ?? "Escreva aqui")
             }
-            return UNNotificationAction(identifier: a.id, title: a.titulo, options: a.abre ? [.foreground] : [])
+            return UNNotificationAction(identifier: a.id, title: a.titulo, options: a.abre ? [.foreground] : [], icon: icone)
+        }
+    }
+
+    private static func icone(_ a: Acao) -> String? {
+        if a.abre { return "arrow.up.forward.app" }
+        switch a.acao {
+        case "responder": return "arrowshape.turn.up.left"
+        case "concluir", "resolvida": return "checkmark"
+        case "enviar": return "paperplane"
+        case "trabalhar": return "sparkles"
+        case "repetir": return "arrow.clockwise"
+        case "lida": return "envelope.open"
+        case "silenciar": return "bell.slash"
+        default: return nil
         }
     }
 
     func acao(_ id: String) -> Acao? { acoes.first { $0.id == id } }
+
+    /// Dentro do cartão: as respostas de um toque e o campo de escrever (DC 5101). Embaixo dele, só "Abrir no painel".
+    var respostas: [Acao] { Array(acoes.filter { !$0.pedeTexto && !$0.abre && $0.assinatura != nil }.prefix(4)) }
+    var escrever: Acao? { acoes.first { $0.pedeTexto && $0.assinatura != nil } }
+    var botoesDeFora: [UNNotificationAction] { botoes.filter { $0.options.contains(.foreground) } }
 }
 
 /// As categorias fixas. Nas que têm cartão, os botões de cada aviso vêm do próprio aviso (CartaoController).
 enum CategoriasDC {
     static let comCartao = ["DC_DEMANDA", "DC_IA", "DC_AGENTE", "DC_RASCUNHO"]
+
+    /// Aviso com imagem: o iPhone só mostra a miniatura quando o aviso não tem cartão próprio (visto no ensaio, DC 5101). Ele vai
+    /// então no formato do sistema, com a foto grande ao segurar e os botões daquele aviso, guardados numa categoria só dele.
+    static let comImagem = "DC_IMG_"
+
+    static func daImagem(_ dc: AvisoDC) -> UNNotificationCategory {
+        var soma: UInt64 = 5381
+        for c in dc.botoes.map({ "\($0.identifier)|\($0.title)" }).joined(separator: "\n").utf8 { soma = soma &* 33 &+ UInt64(c) }
+        return UNNotificationCategory(identifier: comImagem + String(soma, radix: 36), actions: dc.botoes, intentIdentifiers: [], options: [])
+    }
+
+    /// Registra sem perder as categorias de avisos já recebidos ou a caminho (senão eles ficariam sem botões).
+    static func registrar(_ nova: UNNotificationCategory? = nil) async {
+        let centro = UNUserNotificationCenter.current()
+        var guardadas = await centro.notificationCategories().filter { $0.identifier.hasPrefix(comImagem) && $0.identifier != nova?.identifier }
+        if guardadas.count > 40 {
+            let naTela = Set(await centro.deliveredNotifications().map(\.request.content.categoryIdentifier))
+            guardadas = guardadas.filter { naTela.contains($0.identifier) }
+        }
+        centro.setNotificationCategories(todas.union(guardadas).union(nova.map { [$0] } ?? []))
+        // Ler de volta garante que o iPhone já gravou antes de o aviso aparecer.
+        _ = await centro.notificationCategories()
+    }
 
     static var todas: Set<UNNotificationCategory> {
         let responder = UNTextInputNotificationAction(identifier: "DC_RESPONDER", title: "Responder", options: [],
@@ -157,10 +225,12 @@ enum CategoriasDC {
 /// Só mensagem, ligação e aviso de grupo: a demanda e o pedido da IA continuam até serem resolvidos.
 enum LimpezaDeAvisos {
     static let tipos: Set<String> = ["mensagem", "chamada", "grupo"]
+    /// Conversa da IA respondida ou resolvida em outro lugar: o servidor pede pelo nome dela ("ia:12", "agente:designer").
+    static let daIa: Set<String> = ["ia", "agente"]
 
     static func sai(_ userInfo: [AnyHashable: Any], conversas: Set<String>) -> Bool {
-        guard let dc = AvisoDC(userInfo: userInfo), tipos.contains(dc.tipo), let conversa = dc.conversa else { return false }
-        return conversas.contains(conversa)
+        guard let dc = AvisoDC(userInfo: userInfo), let conversa = dc.conversa, conversas.contains(conversa) else { return false }
+        return tipos.contains(dc.tipo) || daIa.contains(dc.tipo) && (conversa.hasPrefix("ia:") || conversa.hasPrefix("agente:"))
     }
 
     static func tirar(_ conversas: [String]) async {

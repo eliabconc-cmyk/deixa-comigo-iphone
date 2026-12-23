@@ -88,4 +88,52 @@ final class AvisoDCTests: XCTestCase {
         XCTAssertFalse(LimpezaDeAvisos.sai(aviso("demanda", "chat:1"), conversas: ["chat:1"]), "a demanda fica até ser resolvida")
         XCTAssertFalse(LimpezaDeAvisos.sai([:], conversas: ["chat:1"]))
     }
+
+    // MARK: - DC 5101: "Com a imagem" e responder pelo aviso
+
+    private var daIa: [AnyHashable: Any] {
+        ["dc": ["tipo": "ia", "anel": "precisa", "conversa": "ia:9", "a": ["alvo": "ia:9:2", "e": 1_900_000_000, "s": "x"],
+                "acoes": [["id": "DC_OP0", "t": "Verde", "ac": "opcao:Verde"], ["id": "DC_RESPONDER", "t": "Responder à IA", "ac": "responder", "in": true], ["id": "DC_ABRIR", "t": "Abrir no painel", "ab": true]],
+                "ia": ["p": "Clínica Aurora", "st": "Precisa de você", "q": "Branco ou verde?", "f": "  ", "pl": "Escreva para a IA"]]]
+    }
+
+    func testCartaoDaIaTemPerguntaRespostasECampo() throws {
+        let dc = try XCTUnwrap(AvisoDC(userInfo: daIa))
+        XCTAssertEqual(dc.trabalho?.pergunta, "Branco ou verde?")
+        XCTAssertNil(dc.trabalho?.feito, "Texto vazio não vira linha em branco")
+        XCTAssertEqual(dc.respostas.map(\.titulo), ["Verde"])
+        XCTAssertEqual(dc.escrever?.acao, "responder")
+        XCTAssertEqual(dc.botoesDeFora.map(\.title), ["Abrir no painel"], "Embaixo do cartão só fica abrir")
+        XCTAssertNil(try XCTUnwrap(AvisoDC(userInfo: exemplo)).trabalho)
+    }
+
+    func testAvisoDaIaResolvidoSaiDaTela() {
+        XCTAssertTrue(LimpezaDeAvisos.sai(daIa, conversas: ["ia:9"]))
+        XCTAssertFalse(LimpezaDeAvisos.sai(daIa, conversas: ["ia:8", "chat:1"]))
+        XCTAssertFalse(LimpezaDeAvisos.sai(exemplo, conversas: ["chat:1"]), "A demanda fica até ser resolvida, mesmo com a conversa lida")
+    }
+
+    func testRespostaVaiComAssinaturaELogin() throws {
+        XCTAssertNil(AcaoDoAviso.pedido(alvo: "a", e: 1, s: "s", acao: "x", texto: nil, sessao: nil)?.value(forHTTPHeaderField: "Authorization"))
+        XCTAssertEqual(FraseDoFeito.de(try XCTUnwrap(AvisoDC(userInfo: daIa)?.escrever), tipo: "ia", texto: "Verde"), "Você respondeu “Verde”. A IA já voltou a trabalhar")
+        XCTAssertEqual(FraseDoFeito.de(try XCTUnwrap(AvisoDC(userInfo: exemplo)?.acao("DC_ENVIAR")), tipo: "demanda", texto: nil), "Resposta enviada")
+    }
+
+    func testMiniaturaAceitaImagemEMostraOAltoDaPaginaComprida() throws {
+        let formato = UIGraphicsImageRendererFormat(); formato.scale = 1
+        let png = UIGraphicsImageRenderer(size: CGSize(width: 40, height: 90), format: formato).pngData { c in UIColor.red.setFill(); c.fill(CGRect(x: 0, y: 0, width: 40, height: 90)) }
+        let anexo = try XCTUnwrap(VestirAviso.anexar(png))
+        XCTAssertEqual(anexo.type, "public.jpeg")
+        XCTAssertNil(VestirAviso.anexar(Data("isto não é imagem".utf8)))
+    }
+
+    func testComImagemUsaOFormatoDoIphoneComOsBotoesDoAviso() throws {
+        let dc = try XCTUnwrap(AvisoDC(userInfo: daIa))
+        let c = CategoriasDC.daImagem(dc)
+        XCTAssertTrue(c.identifier.hasPrefix(CategoriasDC.comImagem))
+        XCTAssertEqual(c.actions.map(\.title), ["Verde", "Responder à IA", "Abrir no painel"])
+        XCTAssertTrue(c.actions[1] is UNTextInputNotificationAction)
+        XCTAssertEqual(CategoriasDC.daImagem(dc).identifier, c.identifier, "Os mesmos botões, a mesma categoria")
+        XCTAssertFalse(CategoriasDC.comCartao.contains(c.identifier), "Com cartão próprio o iPhone esconderia a miniatura")
+    }
 }

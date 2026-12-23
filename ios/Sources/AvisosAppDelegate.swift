@@ -13,9 +13,12 @@ final class AvisosAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificati
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         let centro = UNUserNotificationCenter.current()
         centro.delegate = self
-        centro.setNotificationCategories(CategoriasDC.todas)
+        Task { await CategoriasDC.registrar() }
         centro.requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in
             DispatchQueue.main.async { application.registerForRemoteNotifications() }
+            #if DEBUG
+            EnsaioDeAviso.comecar()
+            #endif
         }
         // Lembretes por lugar (DC 4695): o iPhone acorda o app ao chegar; o vigia tem de existir desde a abertura.
         _ = Lugares.shared

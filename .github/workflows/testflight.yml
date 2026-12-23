@@ -10,7 +10,9 @@ concurrency:
   cancel-in-progress: true
 jobs:
   verificar:
-    runs-on: macos-15
+    # No envio à mão, o próprio Mac do TestFlight verifica antes de mandar: uma fila só em vez de duas (DC 5101).
+    if: github.event_name == 'push'
+    runs-on: macos-26
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -22,19 +24,20 @@ jobs:
         run: bash ios/scripts/verificar-macos.sh
   testflight:
     # Só o dono, só à mão, só neste repositório. Uma atualização de código não autoriza outra distribuição.
-    needs: verificar
     if: >-
       github.event_name == 'workflow_dispatch' &&
       github.repository == 'eliabconc-cmyk/deixa-comigo-iphone' &&
       github.actor == 'eliabconc-cmyk'
-    runs-on: macos-15
-    timeout-minutes: 30
+    runs-on: macos-26
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - name: Preparar gerador do projeto
         run: brew install xcodegen
+      - name: Compilar e testar no simulador (falhou, não envia)
+        run: bash ios/scripts/verificar-macos.sh
       - name: Assinar e enviar ao TestFlight
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}

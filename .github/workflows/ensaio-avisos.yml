@@ -1,0 +1,53 @@
+name: Ensaio dos avisos no simulador
+# Só nos ramos de trabalho: segura o aviso, responde e guarda as fotos. Não assina para a Apple nem envia nada.
+on:
+  push:
+    branches: ['app-*']
+permissions:
+  contents: read
+concurrency:
+  group: ensaio-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  ensaio:
+    # Duas filas: a nuvem às vezes não acha Mac livre numa delas em 15 minutos.
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-26, macos-15]
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: brew install xcodegen
+      - name: Segurar o aviso, responder e fotografar
+        env:
+          # Num envio com [só ...] na mensagem, roda apenas aquele teste.
+          MENSAGEM: ${{ github.event.head_commit.message }}
+        run: |
+          cd ios
+          source scripts/selecionar-xcode.sh
+          xcodegen generate
+          T=$(printf '%s' "$MENSAGEM" | sed -n 's/.*\[só \([A-Za-z,]*\)\].*/\1/p' | head -1)
+          SO=""; for t in ${T//,/ }; do SO="$SO -only-testing:DeixaComigoUITests/AvisoDaIaTests/$t"; done
+          sdk=$(xcrun --sdk iphonesimulator --show-sdk-version)
+          aparelho=$(xcrun simctl list devices available -j | SDK="$sdk" python3 -c 'import json,os,re,sys; d=json.load(sys.stdin)["devices"]; lim=tuple(map(int,os.environ["SDK"].split(".")))[:2]; v=lambda k: tuple(map(int,re.search(r"iOS-(\d+)-(\d+)",k).groups())); ks=sorted((k for k in d if "iOS-" in k and d[k] and v(k)<=lim), key=v, reverse=True); print(next(x["udid"] for k in ks for x in d[k] if x["name"].startswith("iPhone")))')
+          xcrun simctl boot "$aparelho" || true
+          xcrun simctl ui "$aparelho" appearance dark || true
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+          xcodebuild -project DeixaComigo.xcodeproj -scheme DeixaComigo -destination "platform=iOS Simulator,id=$aparelho" \
+            -derivedDataPath build -resultBundlePath build/Avisos.xcresult -parallel-testing-enabled NO \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=YES DEVELOPMENT_TEAM= \
+            ${SO:--only-testing:DeixaComigoUITests/AvisoDaIaTests -only-testing:DeixaComigoTests} test 2>&1 | grep -E "error:|warning: .*(Cartao|Resposta)|Test Case|\*\* |failed|Executed" | tail -80
+          exit "${PIPESTATUS[0]}"
+      - name: Fotos
+        if: always()
+        run: cd ios && source scripts/selecionar-xcode.sh && xcrun xcresulttool export attachments --path build/Avisos.xcresult --output-path fotos || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fotos-${{ matrix.mac }}
+          path: ios/fotos
+          retention-days: 3

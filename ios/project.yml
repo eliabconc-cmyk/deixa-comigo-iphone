@@ -7,14 +7,14 @@ options:
 settings:
   base:
     SWIFT_VERSION: '5.0'
-    MARKETING_VERSION: '0.8.0'
+    MARKETING_VERSION: '0.9.0'
     CURRENT_PROJECT_VERSION: '4'
     CODE_SIGN_STYLE: Automatic
 targets:
   DeixaComigo:
     type: application
     platform: iOS
-    sources: [Sources, Compartilhado, Ligacao, Assets.xcassets, PrivacyInfo.xcprivacy, Settings.bundle]
+    sources: [Sources, Compartilhado, Resposta, Ligacao, Assets.xcassets, PrivacyInfo.xcprivacy, Settings.bundle]
     dependencies:
       - target: Avisos
       - target: Cartao
@@ -38,11 +38,11 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: br.deixacomigo.app.avisos
         INFOPLIST_FILE: Avisos/Info.plist
         APPLICATION_EXTENSION_API_ONLY: YES
-  # Cartão: o que abre ao segurar o aviso (o que a pessoa pede, a etapa, os detalhes e a resposta pronta).
+  # Cartão: o que abre ao segurar o aviso. Responde ali mesmo, com o login do painel (DC 5101).
   Cartao:
     type: app-extension
     platform: iOS
-    sources: [Cartao, Compartilhado]
+    sources: [Cartao, Compartilhado, Resposta, Ligacao/ApiDC.swift]
     dependencies:
       - sdk: UserNotificationsUI.framework
     settings:
@@ -50,6 +50,7 @@ targets:
         TARGETED_DEVICE_FAMILY: '1'
         PRODUCT_BUNDLE_IDENTIFIER: br.deixacomigo.app.cartao
         INFOPLIST_FILE: Cartao/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Cartao/Cartao.entitlements
         APPLICATION_EXTENSION_API_ONLY: YES
   # Compartilhar: "Compartilhar → Deixa Comigo" em qualquer app manda link, foto, print, PDF ou texto para a IA (DC 4637).
   Compartilhar:
@@ -87,7 +88,8 @@ targets:
       - Sources/PoliticaDeNavegacao.swift
       - Sources/PonteRegras.swift
       - Sources/NotificacoesLocais.swift
-      - Compartilhado/AvisoDC.swift
+      - Compartilhado
+      - Resposta
       - Ligacao/ApiDC.swift
     settings:
       base:

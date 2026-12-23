@@ -13,7 +13,9 @@ aparelho=$(xcrun simctl list devices available -j | python3 -c 'import json,sys;
 xcodebuild -project DeixaComigo.xcodeproj -scheme DeixaComigo \
   -destination "platform=iOS Simulator,id=$aparelho" \
   -derivedDataPath build -resultBundlePath build/Verificacao.xcresult \
+  -skip-testing:DeixaComigoUITests/AvisoDaIaTests \
   -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test
+# Os avisos na tela do iPhone têm ensaio próprio, com fotos (.github/workflows/ensaio-avisos.yml).
 # Compila para aparelho real; o IPA de saída será assinado na conta do dono.
 xcodebuild -project DeixaComigo.xcodeproj -scheme DeixaComigo \
   -configuration Release \
