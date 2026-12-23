@@ -1,0 +1,55 @@
+name: Rolagem
+options:
+  bundleIdPrefix: br.deixacomigo.ensaio
+  deploymentTarget:
+    iOS: '16.4'
+settings:
+  base:
+    SWIFT_VERSION: '5.0'
+    CODE_SIGN_IDENTITY: '-'
+targetTemplates:
+  App:
+    type: application
+    platform: iOS
+    sources: [App]
+targets:
+  Rolagem:
+    templates: [App]
+    info:
+      path: Rolagem.plist
+      properties:
+        UILaunchScreen: {}
+        NSMicrophoneUsageDescription: Ensaio
+        UIBackgroundModes: [audio]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: br.deixacomigo.ensaio.comaudio
+  SemAudio:
+    templates: [App]
+    info:
+      path: SemAudio.plist
+      properties:
+        UILaunchScreen: {}
+        NSMicrophoneUsageDescription: Ensaio
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: br.deixacomigo.ensaio.semaudio
+  Testes:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: Rolagem
+      - target: SemAudio
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Rolagem
+schemes:
+  Rolagem:
+    build:
+      targets:
+        Rolagem: all
+        SemAudio: all
+    test:
+      targets: [Testes]

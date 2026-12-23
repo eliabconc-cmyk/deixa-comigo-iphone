@@ -1,0 +1,40 @@
+name: Ensaio da rolagem e da gravação no simulador
+# Só nos ramos de ensaio. Página inventada, sem conta nem assinatura.
+on:
+  push:
+    branches: ['rolagem-*']
+permissions:
+  contents: read
+concurrency:
+  group: rolagem-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  ensaio:
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-26, macos-15]
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: brew install xcodegen
+      - name: Rolar e gravar
+        run: |
+          source ios/scripts/selecionar-xcode.sh
+          cd ensaio-rolagem && xcodegen generate
+          sdk=$(xcrun --sdk iphonesimulator --show-sdk-version)
+          aparelho=$(xcrun simctl list devices available -j | SDK="$sdk" python3 -c 'import json,os,re,sys; d=json.load(sys.stdin)["devices"]; lim=tuple(map(int,os.environ["SDK"].split(".")))[:2]; v=lambda k: tuple(map(int,re.search(r"iOS-(\d+)-(\d+)",k).groups())); ks=sorted((k for k in d if "iOS-" in k and d[k] and v(k)<=lim), key=v, reverse=True); print(next(x["udid"] for k in ks for x in d[k] if x["name"].startswith("iPhone")))')
+          xcrun simctl boot "$aparelho" || true
+          xcodebuild -project Rolagem.xcodeproj -scheme Rolagem -destination "platform=iOS Simulator,id=$aparelho" -derivedDataPath build -parallel-testing-enabled NO test 2>&1 | grep -E "error:|Test Case|\*\* |Executed" | tail -60 || true
+          mkdir -p saida
+          for b in comaudio semaudio; do p=$(xcrun simctl get_app_container "$aparelho" br.deixacomigo.ensaio.$b data) && cp "$p"/Documents/*.json saida/ || true; done
+          ls -la saida
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rolagem-${{ matrix.mac }}
+          path: ensaio-rolagem/saida
+          retention-days: 3
