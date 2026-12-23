@@ -144,12 +144,29 @@ struct AvisoDC {
 
     /// Os botões que aparecem ao segurar o aviso, na ordem do servidor.
     var botoes: [UNNotificationAction] {
-        acoes.prefix(6).map { a in
+        let temOk = acoes.contains { $0.acao == "concluir" }
+        return acoes.prefix(6).map { a in
+            let icone = Self.icone(a).map(UNNotificationActionIcon.init(systemImageName:))
             if a.pedeTexto {
-                return UNTextInputNotificationAction(identifier: a.id, title: a.titulo, options: [],
-                                                     textInputButtonTitle: "Enviar", textInputPlaceholder: "Escreva aqui")
+                // Com "Está ok" ao lado, escrever é pedir um ajuste.
+                return UNTextInputNotificationAction(identifier: a.id, title: temOk ? "Pedir ajuste" : a.titulo, options: [], icon: icone,
+                                                     textInputButtonTitle: "Enviar", textInputPlaceholder: trabalho?.dica ?? "Escreva aqui")
             }
-            return UNNotificationAction(identifier: a.id, title: a.titulo, options: a.abre ? [.foreground] : [])
+            return UNNotificationAction(identifier: a.id, title: a.titulo, options: a.abre ? [.foreground] : [], icon: icone)
+        }
+    }
+
+    private static func icone(_ a: Acao) -> String? {
+        if a.abre { return "arrow.up.forward.app" }
+        switch a.acao {
+        case "responder": return "arrowshape.turn.up.left"
+        case "concluir", "resolvida": return "checkmark"
+        case "enviar": return "paperplane"
+        case "trabalhar": return "sparkles"
+        case "repetir": return "arrow.clockwise"
+        case "lida": return "envelope.open"
+        case "silenciar": return "bell.slash"
+        default: return nil
         }
     }
 
@@ -164,6 +181,26 @@ struct AvisoDC {
 /// As categorias fixas. Nas que têm cartão, os botões de cada aviso vêm do próprio aviso (CartaoController).
 enum CategoriasDC {
     static let comCartao = ["DC_DEMANDA", "DC_IA", "DC_AGENTE", "DC_RASCUNHO"]
+
+    /// Aviso com imagem: o iPhone só mostra a miniatura quando o aviso não tem cartão próprio (visto no ensaio, DC 5101). Ele vai
+    /// então no formato do sistema, com a foto grande ao segurar e os botões daquele aviso, guardados numa categoria só dele.
+    static let comImagem = "DC_IMG_"
+
+    static func daImagem(_ dc: AvisoDC) -> UNNotificationCategory {
+        var soma: UInt64 = 5381
+        for c in dc.botoes.map({ "\($0.identifier)|\($0.title)" }).joined(separator: "\n").utf8 { soma = soma &* 33 &+ UInt64(c) }
+        return UNNotificationCategory(identifier: comImagem + String(soma, radix: 36), actions: dc.botoes, intentIdentifiers: [], options: [])
+    }
+
+    /// Registra sem perder as categorias dos avisos que ainda estão na tela (senão eles ficariam sem botões).
+    static func registrar(_ nova: UNNotificationCategory? = nil) async {
+        let centro = UNUserNotificationCenter.current()
+        let naTela = Set(await centro.deliveredNotifications().map(\.request.content.categoryIdentifier))
+        let guardadas = await centro.notificationCategories().filter { $0.identifier.hasPrefix(comImagem) && naTela.contains($0.identifier) && $0.identifier != nova?.identifier }
+        centro.setNotificationCategories(todas.union(guardadas).union(nova.map { [$0] } ?? []))
+        // Ler de volta garante que o iPhone já gravou antes de o aviso aparecer.
+        _ = await centro.notificationCategories()
+    }
 
     static var todas: Set<UNNotificationCategory> {
         let responder = UNTextInputNotificationAction(identifier: "DC_RESPONDER", title: "Responder", options: [],

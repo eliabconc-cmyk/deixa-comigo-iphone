@@ -126,4 +126,14 @@ final class AvisoDCTests: XCTestCase {
         XCTAssertEqual(anexo.type, "public.jpeg")
         XCTAssertNil(VestirAviso.anexar(Data("isto não é imagem".utf8)))
     }
+
+    func testComImagemUsaOFormatoDoIphoneComOsBotoesDoAviso() throws {
+        let dc = try XCTUnwrap(AvisoDC(userInfo: daIa))
+        let c = CategoriasDC.daImagem(dc)
+        XCTAssertTrue(c.identifier.hasPrefix(CategoriasDC.comImagem))
+        XCTAssertEqual(c.actions.map(\.title), ["Verde", "Responder à IA", "Abrir no painel"])
+        XCTAssertTrue(c.actions[1] is UNTextInputNotificationAction)
+        XCTAssertEqual(CategoriasDC.daImagem(dc).identifier, c.identifier, "Os mesmos botões, a mesma categoria")
+        XCTAssertFalse(CategoriasDC.comCartao.contains(c.identifier), "Com cartão próprio o iPhone esconderia a miniatura")
+    }
 }

@@ -9,6 +9,11 @@ enum VestirAviso {
         async let foto = Baixar.imagem(dc.pessoa?.foto)
         async let midia = Baixar.dados(dc.midia)
         let anexos = await midia.flatMap { anexar($0) }.map { [$0] } ?? conteudo.attachments
+        if !anexos.isEmpty, CategoriasDC.comCartao.contains(conteudo.categoryIdentifier) {
+            let categoria = CategoriasDC.daImagem(dc)
+            await CategoriasDC.registrar(categoria)
+            conteudo.categoryIdentifier = categoria.identifier
+        }
         guard let pessoa = dc.pessoa, let png = Avatar.desenhar(foto: await foto, nome: pessoa.nome, anel: dc.anel).pngData() else {
             conteudo.attachments = anexos
             return conteudo
@@ -33,7 +38,7 @@ enum VestirAviso {
     }
 
     /// O iPhone só aceita JPEG, PNG ou GIF como miniatura: WebP e outros viram JPEG aqui (DC 5101).
-    static func anexar(_ dados: Data, mostrar: Bool? = nil) -> UNNotificationAttachment? {
+    static func anexar(_ dados: Data) -> UNNotificationAttachment? {
         guard let imagem = UIImage(data: dados), imagem.size.width > 1, imagem.size.height > 1,
               let jpeg = imagem.jpegData(compressionQuality: 0.85) else { return nil }
         let pasta = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
@@ -43,8 +48,7 @@ enum VestirAviso {
         // Página comprida: a miniatura mostra o alto dela, e não o meio.
         let proporcao = imagem.size.width / imagem.size.height
         let recorte = proporcao < 1 ? CGRect(x: 0, y: 0, width: 1, height: proporcao) : CGRect(x: (1 - 1 / proporcao) / 2, y: 0, width: 1 / proporcao, height: 1)
-        var opcoes: [AnyHashable: Any] = [UNNotificationAttachmentOptionsThumbnailClippingRectKey: recorte.dictionaryRepresentation]
-        if let mostrar { opcoes[UNNotificationAttachmentOptionsThumbnailHiddenKey] = !mostrar }
-        return try? UNNotificationAttachment(identifier: "foto", url: arquivo, options: opcoes)
+        return try? UNNotificationAttachment(identifier: "foto", url: arquivo,
+                                             options: [UNNotificationAttachmentOptionsThumbnailClippingRectKey: recorte.dictionaryRepresentation])
     }
 }

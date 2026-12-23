@@ -13,7 +13,7 @@ final class AvisosAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificati
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         let centro = UNUserNotificationCenter.current()
         centro.delegate = self
-        centro.setNotificationCategories(CategoriasDC.todas)
+        Task { await CategoriasDC.registrar() }
         centro.requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in
             DispatchQueue.main.async { application.registerForRemoteNotifications() }
             #if DEBUG

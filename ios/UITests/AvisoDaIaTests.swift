@@ -51,27 +51,43 @@ final class AvisoDaIaTests: XCTestCase {
 
     private func item(_ id: String) -> XCUIElement { tela.descendants(matching: .any).matching(identifier: id).firstMatch }
 
-    func testSegurarEscreverEEntregar() throws {
-        try comecar([aviso("Site da clínica", "O botão da capa fica branco ou verde?", id: 1, anel: "precisa", icone: "clinica", imagem: true,
-                           ia: ["p": "Clínica Aurora", "st": "Precisa de você", "q": "O botão da capa fica branco ou verde?", "f": "A capa nova está montada e a lista de espera funciona.", "pl": "Escreva para a IA"],
-                           acoes: [["id": "DC_OP0", "t": "Branco", "ac": "opcao:Branco"], ["id": "DC_OP1", "t": "Verde", "ac": "opcao:Verde"], escrever(), abrir], em: 26)])
-        segurar("clínica")
+    /// Sem imagem, o aviso abre o cartão nosso: escreve e entrega ali mesmo.
+    func testEscreverNoCartao() throws {
+        try comecar([aviso("Contrato da reforma", "Mando a proposta com prazo de 30 ou 45 dias?", id: 1, anel: "precisa", icone: "clientes", imagem: false,
+                           ia: ["p": "Clientes", "st": "Precisa de você", "q": "Mando a proposta com prazo de 30 ou 45 dias?", "f": "A proposta está pronta, com o valor conferido.", "pl": "Escreva para a IA"],
+                           acoes: [["id": "DC_OP0", "t": "30 dias", "ac": "opcao:30 dias"], ["id": "DC_OP1", "t": "45 dias", "ac": "opcao:45 dias"], escrever(), abrir], em: 26)])
+        segurar("Contrato")
         let campo = item("campo-da-resposta")
         XCTAssertTrue(campo.waitForExistence(timeout: 12), "O cartão não abriu com o campo de resposta")
         Thread.sleep(forTimeInterval: 1.2)
-        foto("2-ao-segurar")
+        foto("1-cartao")
         XCTAssertTrue(item("resposta-DC_OP1").exists, "As respostas de um toque precisam estar no cartão")
         campo.tap()
         let escrito = item("resposta-escrita")
         XCTAssertTrue(escrito.waitForExistence(timeout: 8), "O campo não abriu em cima do teclado")
         Thread.sleep(forTimeInterval: 1)
-        foto("3-escrevendo")
-        escrito.typeText("Verde, igual ao da marca")
-        foto("4-escrito")
+        escrito.typeText("45, com visita na sexta")
+        foto("2-escrevendo")
         item("enviar-resposta").tap()
         let entregue = tela.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Você respondeu'")).firstMatch
         XCTAssertTrue(entregue.waitForExistence(timeout: 8), "O cartão não confirmou a entrega")
-        foto("5-entregue")
+        foto("3-entregue")
+    }
+
+    /// Com imagem: miniatura fechada, foto grande ao segurar, os botões daquele aviso e a resposta escrita.
+    func testComImagemResponder() throws {
+        try comecar([aviso("Site da clínica", "O botão da capa fica branco ou verde?", id: 6, anel: "precisa", icone: "clinica", imagem: true,
+                           ia: ["p": "Clínica Aurora", "st": "Precisa de você", "q": "O botão da capa fica branco ou verde?", "pl": "Escreva para a IA"],
+                           acoes: [["id": "DC_OP0", "t": "Branco", "ac": "opcao:Branco"], ["id": "DC_OP1", "t": "Verde", "ac": "opcao:Verde"], escrever(), abrir], em: 26)])
+        segurar("clínica")
+        let verde = tela.buttons["Verde"].firstMatch
+        XCTAssertTrue(verde.waitForExistence(timeout: 12), "Os botões daquele aviso não apareceram")
+        Thread.sleep(forTimeInterval: 1.2)
+        foto("4-com-imagem")
+        tela.buttons["Responder à IA"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 2)
+        foto("5-responder")
+        XCTAssertTrue(tela.textFields.firstMatch.exists || tela.textViews.firstMatch.exists, "O campo do iPhone não abriu")
     }
 
     func testRespostaDeUmToqueSemImagem() throws {
@@ -89,26 +105,21 @@ final class AvisoDaIaTests: XCTestCase {
         foto("7-concluida")
     }
 
-    /// Fotografa os avisos fechados, e compara jeitos de levar a imagem (o iPhone às vezes ignora a miniatura).
-    func testAvisosFechadosComMiniatura() throws {
+    func testAvisosFechados() throws {
         let ac: [[String: Any]] = [["id": "DC_OP0", "t": "Está ok", "ac": "concluir"], escrever(), abrir]
-        let ia: [String: Any] = ["st": "Falta só seu ok", "f": "Pronto"]
-        try comecar(["J", "K", "H", "G", "C", "A"].enumerated().map { i, v in
-            var a = aviso("Jeito \(v)", "Com miniatura", id: 10 + i, anel: "ok", icone: "vendas", imagem: true, ia: ia, acoes: ac, em: 28 + Double(i))
-            a["variante"] = v
-            a["fio"] = "um-so"
-            return a
-        })
-        _ = achar("Jeito A", 80)
-        foto("7-no-alto")
+        try comecar([
+            aviso("Planilha de novembro", "42 lançamentos conferidos. O saldo bateu.", id: 3, anel: "feita", icone: "financas", imagem: false, ia: ["st": "Concluída", "f": "Pronto"], acoes: ac, em: 28),
+            aviso("Página de vendas", "Página no ar, com os planos e o botão de compra.", id: 4, anel: "ok", icone: "vendas", imagem: true, ia: ["st": "Falta só seu ok", "f": "Página no ar"], acoes: ac, em: 29),
+            aviso("Site da clínica", "O botão da capa fica branco ou verde?", id: 5, anel: "precisa", icone: "clinica", imagem: true, ia: ["st": "Precisa de você", "q": "O botão da capa fica branco ou verde?"], acoes: ac, em: 30)
+        ].map { var a = $0; a["fio"] = "um-so"; return a })
+        _ = achar("clínica", 80)
         Thread.sleep(forTimeInterval: 7)
         tela.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.003))
             .press(forDuration: 0.05, thenDragTo: tela.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.9)))
         Thread.sleep(forTimeInterval: 2)
-        foto("8-fechados")
-        let pilha = tela.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Jeito'")).firstMatch
+        let pilha = tela.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'Notification' AND label CONTAINS 'clínica'")).firstMatch
         if pilha.waitForExistence(timeout: 10) { pilha.tap() }
         Thread.sleep(forTimeInterval: 2)
-        foto("9-abertos")
+        foto("8-fechados")
     }
 }
