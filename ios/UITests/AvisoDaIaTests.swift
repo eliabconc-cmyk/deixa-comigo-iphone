@@ -2,6 +2,7 @@ import XCTest
 
 /// DC 5101: o aviso da IA na tela do iPhone, segurar, escolher uma resposta e escrever outra sem abrir o app.
 /// Os textos são inventados e nada sai do simulador: a versão de teste finge a entrega.
+/// O simulador não desenha a miniatura do aviso fechado, nem no aviso mais simples (23/12/2026): ela só se confere no iPhone.
 final class AvisoDaIaTests: XCTestCase {
     private let tela = XCUIApplication(bundleIdentifier: "com.apple.springboard")
     private let site = "https://deixa-comigo-eliab.vercel.app"
@@ -121,28 +122,5 @@ final class AvisoDaIaTests: XCTestCase {
         if pilha.waitForExistence(timeout: 10) { pilha.tap() }
         Thread.sleep(forTimeInterval: 2)
         foto("8-fechados")
-    }
-
-    /// Diagnóstico da miniatura, com o aviso já parado na Central: G simples; J simples com PNG pequeno; S com o estilo de mensagem;
-    /// A como sai no app.
-    func testMiniatura() throws {
-        let ac: [[String: Any]] = [["id": "DC_OP0", "t": "Está ok", "ac": "concluir"], escrever(), abrir]
-        try comecar(["A", "S", "J", "G"].enumerated().map { i, v in
-            var a = aviso("Jeito \(v)", "Com miniatura", id: 10 + i, anel: "ok", icone: "vendas", imagem: true, ia: ["st": "Falta só seu ok", "f": "Pronto"], acoes: ac, em: 26 + Double(i))
-            a["variante"] = v
-            return a
-        })
-        _ = achar("Jeito G", 80)
-        Thread.sleep(forTimeInterval: 3)
-        foto("9-no-alto")
-        Thread.sleep(forTimeInterval: 7)
-        tela.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.003))
-            .press(forDuration: 0.05, thenDragTo: tela.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.9)))
-        Thread.sleep(forTimeInterval: 4)
-        foto("9-pilha")
-        let pilha = tela.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'Notification' AND label CONTAINS 'Jeito'")).firstMatch
-        if pilha.waitForExistence(timeout: 10) { pilha.tap() }
-        Thread.sleep(forTimeInterval: 4)
-        foto("9-todos")
     }
 }

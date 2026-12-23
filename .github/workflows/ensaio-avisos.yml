@@ -41,9 +41,7 @@ jobs:
             -derivedDataPath build -resultBundlePath build/Avisos.xcresult -parallel-testing-enabled NO \
             CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=YES DEVELOPMENT_TEAM= \
             ${SO:--only-testing:DeixaComigoUITests/AvisoDaIaTests -only-testing:DeixaComigoTests} test 2>&1 | grep -E "error:|warning: .*(Cartao|Resposta)|Test Case|\*\* |failed|Executed" | tail -80
-          S="${PIPESTATUS[0]}"
-          xcrun simctl spawn "$aparelho" log show --last 12m --info --debug --style compact --predicate 'eventMessage CONTAINS "ensaio" OR eventMessage CONTAINS[c] "attachment" OR eventMessage CONTAINS[c] "thumbnail"' 2>&1 | cut -c1-420 | tail -70 | sed 's/^/DIAG /' || true
-          exit "$S"
+          exit "${PIPESTATUS[0]}"
       - name: Fotos
         if: always()
         run: cd ios && source scripts/selecionar-xcode.sh && xcrun xcresulttool export attachments --path build/Avisos.xcresult --output-path fotos || true
