@@ -26,6 +26,7 @@ final class AvisoDaIaTests: XCTestCase {
         app.launch()
         let permitir = tela.alerts.buttons.matching(NSPredicate(format: "label IN {'Allow', 'Permitir'}")).firstMatch
         if permitir.waitForExistence(timeout: 12) { permitir.tap() }
+        Thread.sleep(forTimeInterval: 6) // os avisos são agendados com o app aberto
         XCUIDevice.shared.press(.home)
     }
 
@@ -42,14 +43,10 @@ final class AvisoDaIaTests: XCTestCase {
         return e
     }
 
-    /// Puxa a Central de Notificações: ali o aviso fica parado, sem a pressa do que aparece no alto.
-    private func central(_ texto: String) -> XCUIElement {
-        _ = achar(texto)
-        Thread.sleep(forTimeInterval: 7)
-        tela.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.003))
-            .press(forDuration: 0.05, thenDragTo: tela.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.9)))
-        Thread.sleep(forTimeInterval: 1.5)
-        return achar(texto, 12)
+    /// O aviso que aparece no alto fica poucos segundos: segura pelo lugar, sem procurar de novo.
+    private func segurar(_ texto: String) {
+        _ = achar(texto, 60)
+        tela.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.09)).press(forDuration: 1.4)
     }
 
     private func item(_ id: String) -> XCUIElement { tela.descendants(matching: .any).matching(identifier: id).firstMatch }
@@ -58,9 +55,7 @@ final class AvisoDaIaTests: XCTestCase {
         try comecar([aviso("Site da clínica", "O botão da capa fica branco ou verde?", id: 1, anel: "precisa", icone: "clinica", imagem: true,
                            ia: ["p": "Clínica Aurora", "st": "Precisa de você", "q": "O botão da capa fica branco ou verde?", "f": "A capa nova está montada e a lista de espera funciona.", "pl": "Escreva para a IA"],
                            acoes: [["id": "DC_OP0", "t": "Branco", "ac": "opcao:Branco"], ["id": "DC_OP1", "t": "Verde", "ac": "opcao:Verde"], escrever(), abrir], em: 14)])
-        let a = central("clínica")
-        foto("1-aviso-fechado")
-        a.press(forDuration: 1.3)
+        segurar("clínica")
         let campo = item("campo-da-resposta")
         XCTAssertTrue(campo.waitForExistence(timeout: 12), "O cartão não abriu com o campo de resposta")
         Thread.sleep(forTimeInterval: 1.2)
@@ -83,8 +78,7 @@ final class AvisoDaIaTests: XCTestCase {
         try comecar([aviso("Planilha de novembro", "42 lançamentos conferidos. O saldo bateu.", id: 2, anel: "ok", icone: "financas", imagem: false,
                            ia: ["p": "Finanças", "st": "Falta só seu ok", "f": "42 lançamentos conferidos. O saldo bateu.", "pl": "Diga o que mudar"],
                            acoes: [["id": "DC_OP0", "t": "Está ok", "ac": "concluir"], escrever(), abrir], em: 14)])
-        let a = central("Planilha")
-        a.press(forDuration: 1.3)
+        segurar("Planilha")
         let ok = item("resposta-DC_OP0")
         XCTAssertTrue(ok.waitForExistence(timeout: 12))
         Thread.sleep(forTimeInterval: 1.2)
@@ -99,15 +93,21 @@ final class AvisoDaIaTests: XCTestCase {
     func testAvisosFechadosComMiniatura() throws {
         let ac: [[String: Any]] = [["id": "DC_OP0", "t": "Está ok", "ac": "concluir"], escrever(), abrir]
         let ia: [String: Any] = ["st": "Falta só seu ok", "f": "Pronto"]
-        try comecar(["D", "C", "B", "A"].enumerated().map { i, v in
+        try comecar(["F", "E", "D", "C", "B", "A"].enumerated().map { i, v in
             var a = aviso("Jeito \(v)", "Com miniatura", id: 10 + i, anel: "ok", icone: "vendas", imagem: true, ia: ia, acoes: ac, em: 14 + Double(i))
             a["variante"] = v
             a["fio"] = "um-so"
             return a
         })
-        let a = central("Jeito A")
+        _ = achar("Jeito A", 60)
+        foto("7-no-alto")
+        Thread.sleep(forTimeInterval: 7)
+        tela.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.003))
+            .press(forDuration: 0.05, thenDragTo: tela.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.9)))
+        Thread.sleep(forTimeInterval: 2)
         foto("8-fechados")
-        a.tap()
+        let pilha = tela.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Jeito'")).firstMatch
+        if pilha.waitForExistence(timeout: 10) { pilha.tap() }
         Thread.sleep(forTimeInterval: 2)
         foto("9-abertos")
     }

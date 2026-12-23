@@ -5,7 +5,7 @@ import UserNotifications
 /// Veste o aviso antes de ele aparecer: a foto (ou o ícone do projeto) com o anel da situação, no estilo de mensagem do
 /// iPhone, e a miniatura ao lado. Usado pela extensão de avisos e pelo ensaio no simulador.
 enum VestirAviso {
-    static func vestir(_ conteudo: UNMutableNotificationContent, _ dc: AvisoDC) async -> UNNotificationContent {
+    static func vestir(_ conteudo: UNMutableNotificationContent, _ dc: AvisoDC, doar: Bool = true) async -> UNNotificationContent {
         async let foto = Baixar.imagem(dc.pessoa?.foto)
         async let midia = Baixar.dados(dc.midia)
         if let dados = await midia, let anexo = anexar(dados) {
@@ -22,7 +22,7 @@ enum VestirAviso {
                                          serviceName: nil, sender: remetente, attachments: nil)
         let interacao = INInteraction(intent: intent, response: nil)
         interacao.direction = .incoming
-        try? await interacao.donate()
+        if doar { try? await interacao.donate() }
         return (try? conteudo.updating(from: intent)) ?? conteudo
     }
 
