@@ -21,7 +21,7 @@ final class ServicoDeAvisos: UNNotificationServiceExtension {
         }
         Task {
             await LimpezaDeAvisos.tirar(dc.limpar)
-            let pronto = await Self.vestir(conteudo, dc)
+            let pronto = await VestirAviso.vestir(conteudo, dc)
             self.terminar(pronto)
         }
     }
@@ -34,34 +34,5 @@ final class ServicoDeAvisos: UNNotificationServiceExtension {
         guard let entregar else { return }
         self.entregar = nil
         entregar(conteudo)
-    }
-
-    static func vestir(_ conteudo: UNMutableNotificationContent, _ dc: AvisoDC) async -> UNNotificationContent {
-        async let foto = Baixar.imagem(dc.pessoa?.foto)
-        async let midia = Baixar.dados(dc.midia)
-        if let dados = await midia, let anexo = anexar(dados) {
-            conteudo.attachments = [anexo]
-        }
-        guard let pessoa = dc.pessoa else { return conteudo }
-        let imagem = Avatar.desenhar(foto: await foto, nome: pessoa.nome, anel: dc.anel)
-        guard let png = imagem.pngData() else { return conteudo }
-        let remetente = INPerson(personHandle: INPersonHandle(value: pessoa.id, type: .unknown), nameComponents: nil,
-                                 displayName: pessoa.nome, image: INImage(imageData: png), contactIdentifier: nil,
-                                 customIdentifier: pessoa.id)
-        let intent = INSendMessageIntent(recipients: nil, outgoingMessageType: .outgoingMessageText, content: conteudo.body,
-                                         speakableGroupName: nil, conversationIdentifier: dc.conversa ?? conteudo.threadIdentifier,
-                                         serviceName: nil, sender: remetente, attachments: nil)
-        let interacao = INInteraction(intent: intent, response: nil)
-        interacao.direction = .incoming
-        try? await interacao.donate()
-        return (try? conteudo.updating(from: intent)) ?? conteudo
-    }
-
-    private static func anexar(_ dados: Data) -> UNNotificationAttachment? {
-        let pasta = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        guard (try? FileManager.default.createDirectory(at: pasta, withIntermediateDirectories: true)) != nil else { return nil }
-        let arquivo = pasta.appendingPathComponent("foto.jpg")
-        guard (try? dados.write(to: arquivo)) != nil else { return nil }
-        return try? UNNotificationAttachment(identifier: "foto", url: arquivo, options: nil)
     }
 }

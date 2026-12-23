@@ -81,24 +81,7 @@ final class RegistroDeAvisos {
 
     /// Faz o que o botão pede, sem abrir o app. Devolve a frase do erro, ou nil se deu certo.
     func fazer(_ acao: AvisoDC.Acao, texto: String?) async -> String? {
-        guard let assinatura = acao.assinatura else { return "Este botão não tem mais validade." }
-        var pedido = URLRequest(url: api.appendingPathComponent("v1/notificacoes/acao"), timeoutInterval: 25)
-        pedido.httpMethod = "POST"
-        pedido.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        if let sessao = Keychain.ler() { pedido.setValue("Bearer \(sessao)", forHTTPHeaderField: "Authorization") }
-        var corpo: [String: Any] = ["alvo": assinatura.alvo, "e": assinatura.e, "s": assinatura.s, "acao": acao.acao]
-        if let texto, !texto.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { corpo["texto"] = texto }
-        pedido.httpBody = try? JSONSerialization.data(withJSONObject: corpo)
-        do {
-            let (dados, resposta) = try await URLSession.shared.data(for: pedido)
-            let codigo = (resposta as? HTTPURLResponse)?.statusCode ?? 0
-            if codigo == 200 { return nil }
-            let json = try? JSONSerialization.jsonObject(with: dados) as? [String: Any]
-            let erro = (json?["error"] as? [String: Any])?["message"] as? String ?? json?["message"] as? String
-            return erro ?? "Não deu certo agora. Abra o Deixa Comigo para resolver."
-        } catch {
-            return "Sem internet agora. Abra o Deixa Comigo para resolver."
-        }
+        await AcaoDoAviso.fazer(acao, texto: texto)
     }
 
     func avisarFalha(_ frase: String, titulo: String, url: String?) {

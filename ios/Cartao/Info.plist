@@ -9,6 +9,9 @@
     <key>CFBundlePackageType</key><string>XPC!</string>
     <key>CFBundleShortVersionString</key><string>$(MARKETING_VERSION)</string>
     <key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
+    <key>DCAPIURL</key><string>https://deixacomigo-api.187.77.59.14.sslip.io</string>
+    <key>DCPanelURL</key><string>https://deixa-comigo-eliab.vercel.app</string>
+    <key>DCAppIdentifierPrefix</key><string>$(AppIdentifierPrefix)</string>
     <key>NSExtension</key>
     <dict>
         <key>NSExtensionAttributes</key>
@@ -17,7 +20,7 @@
             <array><string>DC_DEMANDA</string><string>DC_IA</string><string>DC_AGENTE</string><string>DC_RASCUNHO</string></array>
             <key>UNNotificationExtensionInitialContentSizeRatio</key><real>0.9</real>
             <key>UNNotificationExtensionDefaultContentHidden</key><true/>
-            <key>UNNotificationExtensionUserInteractionEnabled</key><false/>
+            <key>UNNotificationExtensionUserInteractionEnabled</key><true/>
         </dict>
         <key>NSExtensionPointIdentifier</key><string>com.apple.usernotifications.content-extension</string>
         <key>NSExtensionPrincipalClass</key><string>$(PRODUCT_MODULE_NAME).CartaoController</string>

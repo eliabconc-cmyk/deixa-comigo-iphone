@@ -62,6 +62,15 @@ struct AvisoDC {
         let meta: String?
     }
 
+    /// Aviso da IA na forma "Com a imagem" (DC 5101): a pergunta, o que ficou pronto e o texto do campo.
+    struct Trabalho: Equatable {
+        let projeto: String?
+        let situacao: String
+        let pergunta: String?
+        let feito: String?
+        let dica: String
+    }
+
     let tipo: String
     let url: String?
     let anel: Situacao?
@@ -70,6 +79,7 @@ struct AvisoDC {
     let midia: URL?
     let acoes: [Acao]
     let cartao: Cartao?
+    let trabalho: Trabalho?
     /// Conversas que ele já leu em outro lugar: os avisos delas saem da tela (DC 5101).
     let limpar: [String]
 
@@ -106,6 +116,18 @@ struct AvisoDC {
         } else {
             cartao = nil
         }
+        if let i = dc["ia"] as? [String: Any] {
+            trabalho = Trabalho(projeto: AvisoDC.texto(i["p"]), situacao: AvisoDC.texto(i["st"]) ?? anel?.rotulo ?? "",
+                                pergunta: AvisoDC.texto(i["q"]), feito: AvisoDC.texto(i["f"]),
+                                dica: AvisoDC.texto(i["pl"]) ?? "Escreva para a IA")
+        } else {
+            trabalho = nil
+        }
+    }
+
+    private static func texto(_ valor: Any?) -> String? {
+        guard let t = valor as? String, !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return t
     }
 
     private static func endereco(_ valor: Any?) -> URL? {
@@ -131,6 +153,11 @@ struct AvisoDC {
     }
 
     func acao(_ id: String) -> Acao? { acoes.first { $0.id == id } }
+
+    /// Dentro do cartão: as respostas de um toque e o campo de escrever (DC 5101). Embaixo dele, só "Abrir no painel".
+    var respostas: [Acao] { Array(acoes.filter { !$0.pedeTexto && !$0.abre && $0.assinatura != nil }.prefix(4)) }
+    var escrever: Acao? { acoes.first { $0.pedeTexto && $0.assinatura != nil } }
+    var botoesDeFora: [UNNotificationAction] { botoes.filter { $0.options.contains(.foreground) } }
 }
 
 /// As categorias fixas. Nas que têm cartão, os botões de cada aviso vêm do próprio aviso (CartaoController).
@@ -157,10 +184,12 @@ enum CategoriasDC {
 /// Só mensagem, ligação e aviso de grupo: a demanda e o pedido da IA continuam até serem resolvidos.
 enum LimpezaDeAvisos {
     static let tipos: Set<String> = ["mensagem", "chamada", "grupo"]
+    /// Conversa da IA respondida ou resolvida em outro lugar: o servidor pede pelo nome dela ("ia:12", "agente:designer").
+    static let daIa: Set<String> = ["ia", "agente"]
 
     static func sai(_ userInfo: [AnyHashable: Any], conversas: Set<String>) -> Bool {
-        guard let dc = AvisoDC(userInfo: userInfo), tipos.contains(dc.tipo), let conversa = dc.conversa else { return false }
-        return conversas.contains(conversa)
+        guard let dc = AvisoDC(userInfo: userInfo), let conversa = dc.conversa, conversas.contains(conversa) else { return false }
+        return tipos.contains(dc.tipo) || daIa.contains(dc.tipo) && (conversa.hasPrefix("ia:") || conversa.hasPrefix("agente:"))
     }
 
     static func tirar(_ conversas: [String]) async {

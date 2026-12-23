@@ -50,7 +50,7 @@ cat > build/permissoes.plist <<PLIST
 </dict>
 </plist>
 PLIST
-# Compartilhar e Widgets leem o login do painel pelo mesmo grupo do Keychain (DC 4637).
+# Cartão, Compartilhar e Widgets leem o login do painel pelo mesmo grupo do Keychain (DC 4637).
 cat > build/permissoes-extensao.plist <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -62,7 +62,7 @@ cat > build/permissoes-extensao.plist <<PLIST
 PLIST
 for ext in "$app"/PlugIns/*.appex; do
   case "$(basename "$ext")" in
-    Compartilhar.appex|Widgets.appex) codesign --force --sign - --entitlements build/permissoes-extensao.plist "$ext" ;;
+    Cartao.appex|Compartilhar.appex|Widgets.appex) codesign --force --sign - --entitlements build/permissoes-extensao.plist "$ext" ;;
     *) codesign --force --sign - "$ext" ;;
   esac
 done
