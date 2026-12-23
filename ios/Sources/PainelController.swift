@@ -153,6 +153,8 @@ final class PainelController: UIViewController, WKNavigationDelegate, WKUIDelega
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         carregando.stopAnimating()
+        // Página nova: quem estava gravando na anterior não segura mais a tela acesa (DC 5192).
+        UIApplication.shared.isIdleTimerDisabled = false
         lerSessao()
         web.esconderBarraDoTeclado()
     }
@@ -167,6 +169,7 @@ final class PainelController: UIViewController, WKNavigationDelegate, WKUIDelega
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         if ditado.ativo, let id = ditado.idAtual { ditado.abortar(id: id) }
+        UIApplication.shared.isIdleTimerDisabled = false
         mostrarErro()
     }
 

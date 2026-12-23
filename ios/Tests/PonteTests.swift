@@ -13,7 +13,7 @@ final class PonteTests: XCTestCase {
         XCTAssertTrue(js.contains("location.origin !== 'https://deixa-comigo-eliab.vercel.app'"))
         XCTAssertTrue(js.contains("window.__dcAppIphone"))
         XCTAssertTrue(js.contains("versao: '0.7.0'"))
-        for r in ["vibrar", "avisos", "ditado", "boleto", "lugares", "busca"] { XCTAssertTrue(js.contains("'\(r)'"), r) }
+        for r in ["vibrar", "avisos", "ditado", "boleto", "lugares", "busca", "tela"] { XCTAssertTrue(js.contains("'\(r)'"), r) }
     }
 
     func testSoOQuadroPrincipalDoPainelFalaComOApp() {
@@ -42,6 +42,8 @@ final class PonteTests: XCTestCase {
         XCTAssertEqual(MensagemDoPainel(["tipo": "estadoAvisos"]), .estadoAvisos)
         XCTAssertEqual(MensagemDoPainel(["tipo": "lerBoleto"]), .lerBoleto)
         XCTAssertEqual(MensagemDoPainel(["tipo": "lugares"]), .lugares)
+        XCTAssertEqual(MensagemDoPainel(["tipo": "tela", "acesa": true]), .tela(acesa: true))
+        XCTAssertEqual(MensagemDoPainel(["tipo": "tela"]), .tela(acesa: false))
         XCTAssertEqual(MensagemDoPainel(["tipo": "ditado", "acao": "comecar", "id": "d1", "lang": "pt-BR"]),
                        .ditado(acao: .comecar, id: "d1", lingua: "pt-BR"))
         XCTAssertEqual(MensagemDoPainel(["tipo": "ditado", "acao": "parar", "id": 7]), .ditado(acao: .parar, id: "7", lingua: "pt-BR"))
