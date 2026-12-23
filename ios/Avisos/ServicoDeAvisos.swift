@@ -20,6 +20,7 @@ final class ServicoDeAvisos: UNNotificationServiceExtension {
             return
         }
         Task {
+            await LimpezaDeAvisos.tirar(dc.limpar)
             let pronto = await Self.vestir(conteudo, dc)
             self.terminar(pronto)
         }

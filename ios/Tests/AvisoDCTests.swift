@@ -76,6 +76,16 @@ final class AvisoDCTests: XCTestCase {
         let nomes = Set(CategoriasDC.todas.map(\.identifier))
         XCTAssertTrue(nomes.isSuperset(of: ["DC_CHAT", "DC_DEMANDA", "DC_IA", "DC_AGENTE", "DC_RASCUNHO", "DC_GERAL"]))
         let chat = CategoriasDC.todas.first { $0.identifier == "DC_CHAT" }
-        XCTAssertEqual(chat?.actions.map(\.identifier), ["DC_RESPONDER", "DC_DEIXA", "DC_ABRIR"])
+        XCTAssertEqual(chat?.actions.map(\.identifier), ["DC_RESPONDER", "DC_LIDA", "DC_DEIXA", "DC_SILENCIAR", "DC_ABRIR"])
+    }
+
+    func testLimpezaTiraSoAvisoDeConversaLida() throws {
+        let dc = try XCTUnwrap(AvisoDC(userInfo: ["dc": ["tipo": "mensagem", "limpar": ["chat:1", ""]]]))
+        XCTAssertEqual(dc.limpar, ["chat:1"])
+        let aviso: (String, String) -> [AnyHashable: Any] = { tipo, conversa in ["dc": ["tipo": tipo, "conversa": conversa]] }
+        XCTAssertTrue(LimpezaDeAvisos.sai(aviso("mensagem", "chat:1"), conversas: ["chat:1"]))
+        XCTAssertFalse(LimpezaDeAvisos.sai(aviso("mensagem", "chat:2"), conversas: ["chat:1"]))
+        XCTAssertFalse(LimpezaDeAvisos.sai(aviso("demanda", "chat:1"), conversas: ["chat:1"]), "a demanda fica até ser resolvida")
+        XCTAssertFalse(LimpezaDeAvisos.sai([:], conversas: ["chat:1"]))
     }
 }

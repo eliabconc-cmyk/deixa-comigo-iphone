@@ -30,6 +30,19 @@ final class AvisosAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificati
         RegistroDeAvisos.shared.registrarFalha(error)
     }
 
+    /// Aviso sem som nem texto: tira da tela o que ele já leu em outro lugar e acerta o número do ícone (DC 5101).
+    func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any],
+                     fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
+        guard let dc = userInfo["dc"] as? [String: Any], dc["tipo"] as? String == "limpar" else { completionHandler(.noData); return }
+        let conversas = dc["limpar"] as? [String] ?? []
+        let contador = dc["contador"] as? Int
+        Task {
+            await LimpezaDeAvisos.tirar(conversas)
+            if let contador { try? await UNUserNotificationCenter.current().setBadgeCount(max(0, contador)) }
+            completionHandler(.newData)
+        }
+    }
+
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 willPresent notification: UNNotification,
                                 withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
