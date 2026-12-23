@@ -5,7 +5,7 @@ import Foundation
 /// o app responde por `window.__dcAppResposta(obj)` e, no ditado, por `window.__dcDitadoNativo(evento)`.
 enum PonteDC {
     static let nomeDoCanal = "dcApp"
-    static let recursos = ["vibrar", "avisos", "ditado", "boleto", "lugares", "busca"]
+    static let recursos = ["vibrar", "avisos", "ditado", "boleto", "lugares", "busca", "tela"]
 
     static var versaoDoApp: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.7.0"
@@ -45,6 +45,8 @@ enum MensagemDoPainel: Equatable {
     case ditado(acao: AcaoDoDitado, id: String, lingua: String)
     case lerBoleto
     case lugares
+    /// Gravando ou ditando: a tela não escurece (DC 5192).
+    case tela(acesa: Bool)
 
     enum AcaoDoDitado: String { case comecar, parar, abortar }
 
@@ -56,6 +58,7 @@ enum MensagemDoPainel: Equatable {
         case "estadoAvisos": self = .estadoAvisos
         case "lerBoleto": self = .lerBoleto
         case "lugares": self = .lugares
+        case "tela": self = .tela(acesa: d["acesa"] as? Bool ?? false)
         case "ditado":
             guard let acao = AcaoDoDitado(rawValue: d["acao"] as? String ?? "") else { return nil }
             let id: String

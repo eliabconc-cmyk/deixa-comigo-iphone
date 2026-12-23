@@ -63,6 +63,8 @@ extension PainelController {
             abrirTelaNativa("boleto")
         case .lugares:
             abrirTelaNativa("lugares")
+        case .tela(let acesa):
+            UIApplication.shared.isIdleTimerDisabled = acesa
         }
     }
 
