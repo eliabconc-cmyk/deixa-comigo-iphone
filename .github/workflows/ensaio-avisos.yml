@@ -27,7 +27,8 @@ jobs:
           cd ios
           source scripts/selecionar-xcode.sh
           xcodegen generate
-          aparelho=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next(x["udid"] for k,v in sorted(d["devices"].items(), reverse=True) if "iOS-26" in k for x in v if x["name"].startswith("iPhone")))')
+sdk=$(xcrun --sdk iphonesimulator --show-sdk-version)
+          aparelho=$(xcrun simctl list devices available -j | SDK="$sdk" python3 -c 'import json,os,re,sys; d=json.load(sys.stdin)["devices"]; lim=tuple(map(int,os.environ["SDK"].split(".")))[:2]; v=lambda k: tuple(map(int,re.search(r"iOS-(\d+)-(\d+)",k).groups())); ks=sorted((k for k in d if "iOS-" in k and d[k] and v(k)<=lim), key=v, reverse=True); print(next(x["udid"] for k in ks for x in d[k] if x["name"].startswith("iPhone")))')
           xcrun simctl boot "$aparelho" || true
           xcrun simctl ui "$aparelho" appearance dark || true
           defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false

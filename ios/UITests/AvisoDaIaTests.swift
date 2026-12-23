@@ -25,7 +25,7 @@ final class AvisoDaIaTests: XCTestCase {
         app.launchEnvironment["ENSAIO_AVISOS"] = String(data: try JSONSerialization.data(withJSONObject: avisos), encoding: .utf8)
         app.launch()
         let permitir = tela.alerts.buttons.matching(NSPredicate(format: "label IN {'Allow', 'Permitir'}")).firstMatch
-        if permitir.waitForExistence(timeout: 12) { permitir.tap() }
+        if permitir.waitForExistence(timeout: 8) { permitir.tap() }
         Thread.sleep(forTimeInterval: 6) // os avisos são agendados com o app aberto
         XCUIDevice.shared.press(.home)
     }
@@ -45,7 +45,7 @@ final class AvisoDaIaTests: XCTestCase {
 
     /// O aviso que aparece no alto fica poucos segundos: segura pelo lugar, sem procurar de novo.
     private func segurar(_ texto: String) {
-        _ = achar(texto, 60)
+        _ = achar(texto, 75)
         tela.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.09)).press(forDuration: 1.4)
     }
 
@@ -54,7 +54,7 @@ final class AvisoDaIaTests: XCTestCase {
     func testSegurarEscreverEEntregar() throws {
         try comecar([aviso("Site da clínica", "O botão da capa fica branco ou verde?", id: 1, anel: "precisa", icone: "clinica", imagem: true,
                            ia: ["p": "Clínica Aurora", "st": "Precisa de você", "q": "O botão da capa fica branco ou verde?", "f": "A capa nova está montada e a lista de espera funciona.", "pl": "Escreva para a IA"],
-                           acoes: [["id": "DC_OP0", "t": "Branco", "ac": "opcao:Branco"], ["id": "DC_OP1", "t": "Verde", "ac": "opcao:Verde"], escrever(), abrir], em: 14)])
+                           acoes: [["id": "DC_OP0", "t": "Branco", "ac": "opcao:Branco"], ["id": "DC_OP1", "t": "Verde", "ac": "opcao:Verde"], escrever(), abrir], em: 26)])
         segurar("clínica")
         let campo = item("campo-da-resposta")
         XCTAssertTrue(campo.waitForExistence(timeout: 12), "O cartão não abriu com o campo de resposta")
@@ -77,7 +77,7 @@ final class AvisoDaIaTests: XCTestCase {
     func testRespostaDeUmToqueSemImagem() throws {
         try comecar([aviso("Planilha de novembro", "42 lançamentos conferidos. O saldo bateu.", id: 2, anel: "ok", icone: "financas", imagem: false,
                            ia: ["p": "Finanças", "st": "Falta só seu ok", "f": "42 lançamentos conferidos. O saldo bateu.", "pl": "Diga o que mudar"],
-                           acoes: [["id": "DC_OP0", "t": "Está ok", "ac": "concluir"], escrever(), abrir], em: 14)])
+                           acoes: [["id": "DC_OP0", "t": "Está ok", "ac": "concluir"], escrever(), abrir], em: 26)])
         segurar("Planilha")
         let ok = item("resposta-DC_OP0")
         XCTAssertTrue(ok.waitForExistence(timeout: 12))
@@ -93,13 +93,13 @@ final class AvisoDaIaTests: XCTestCase {
     func testAvisosFechadosComMiniatura() throws {
         let ac: [[String: Any]] = [["id": "DC_OP0", "t": "Está ok", "ac": "concluir"], escrever(), abrir]
         let ia: [String: Any] = ["st": "Falta só seu ok", "f": "Pronto"]
-        try comecar(["C", "B", "A"].enumerated().map { i, v in
-            var a = aviso("Jeito \(v)", "Com miniatura", id: 10 + i, anel: "ok", icone: "vendas", imagem: true, ia: ia, acoes: ac, em: 14 + Double(i))
+        try comecar(["J", "K", "H", "G", "C", "A"].enumerated().map { i, v in
+            var a = aviso("Jeito \(v)", "Com miniatura", id: 10 + i, anel: "ok", icone: "vendas", imagem: true, ia: ia, acoes: ac, em: 28 + Double(i))
             a["variante"] = v
             a["fio"] = "um-so"
             return a
         })
-        _ = achar("Jeito A", 60)
+        _ = achar("Jeito A", 80)
         foto("7-no-alto")
         Thread.sleep(forTimeInterval: 7)
         tela.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.003))
