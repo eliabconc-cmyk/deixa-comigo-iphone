@@ -116,8 +116,9 @@ struct AvisoDC {
         } else {
             cartao = nil
         }
+        let situacaoDoAnel = anel?.rotulo ?? ""
         if let i = dc["ia"] as? [String: Any] {
-            trabalho = Trabalho(projeto: AvisoDC.texto(i["p"]), situacao: AvisoDC.texto(i["st"]) ?? anel?.rotulo ?? "",
+            trabalho = Trabalho(projeto: AvisoDC.texto(i["p"]), situacao: AvisoDC.texto(i["st"]) ?? situacaoDoAnel,
                                 pergunta: AvisoDC.texto(i["q"]), feito: AvisoDC.texto(i["f"]),
                                 dica: AvisoDC.texto(i["pl"]) ?? "Escreva para a IA")
         } else {
