@@ -70,6 +70,8 @@ struct AvisoDC {
     let midia: URL?
     let acoes: [Acao]
     let cartao: Cartao?
+    /// Conversas que ele já leu em outro lugar: os avisos delas saem da tela (DC 5101).
+    let limpar: [String]
 
     static let passosPadrao = ["Chegou", "IA preparou", "Você decide", "Resolvida"]
 
@@ -85,6 +87,7 @@ struct AvisoDC {
         } else {
             pessoa = nil
         }
+        limpar = (dc["limpar"] as? [String] ?? []).filter { !$0.isEmpty }
         let geral = AvisoDC.assinatura(dc["a"])
         acoes = (dc["acoes"] as? [[String: Any]] ?? []).compactMap { a in
             guard let id = a["id"] as? String, !id.isEmpty, let titulo = a["t"] as? String, !titulo.isEmpty else { return nil }
@@ -139,11 +142,35 @@ enum CategoriasDC {
                                                       textInputButtonTitle: "Enviar", textInputPlaceholder: "Escreva aqui")
         let deixa = UNNotificationAction(identifier: "DC_DEIXA", title: "Deixa comigo (a IA resolve)", options: [])
         let abrir = UNNotificationAction(identifier: "DC_ABRIR", title: "Abrir no painel", options: [.foreground])
-        let chat = UNNotificationCategory(identifier: "DC_CHAT", actions: [responder, deixa, abrir], intentIdentifiers: [], options: [])
+        // Marcar como lida e silenciar sem abrir o app (DC 5101). A ordem é a mesma que o servidor manda.
+        let lida = UNNotificationAction(identifier: "DC_LIDA", title: "Marcar como lida", options: [])
+        let silenciar = UNNotificationAction(identifier: "DC_SILENCIAR", title: "Silenciar por 8 horas", options: [])
+        let chat = UNNotificationCategory(identifier: "DC_CHAT", actions: [responder, lida, deixa, silenciar, abrir], intentIdentifiers: [], options: [])
         let resto = (comCartao + ["DC_GERAL"]).map {
             UNNotificationCategory(identifier: $0, actions: [abrir], intentIdentifiers: [], options: [])
         }
         return Set([chat] + resto)
+    }
+}
+
+/// Tira da Central de Notificações os avisos das conversas já lidas no computador ou no próprio WhatsApp (DC 5101).
+/// Só mensagem, ligação e aviso de grupo: a demanda e o pedido da IA continuam até serem resolvidos.
+enum LimpezaDeAvisos {
+    static let tipos: Set<String> = ["mensagem", "chamada", "grupo"]
+
+    static func sai(_ userInfo: [AnyHashable: Any], conversas: Set<String>) -> Bool {
+        guard let dc = AvisoDC(userInfo: userInfo), tipos.contains(dc.tipo), let conversa = dc.conversa else { return false }
+        return conversas.contains(conversa)
+    }
+
+    static func tirar(_ conversas: [String]) async {
+        guard !conversas.isEmpty else { return }
+        let centro = UNUserNotificationCenter.current()
+        let alvo = Set(conversas)
+        let ids = await centro.deliveredNotifications()
+            .filter { sai($0.request.content.userInfo, conversas: alvo) }
+            .map(\.request.identifier)
+        if !ids.isEmpty { centro.removeDeliveredNotifications(withIdentifiers: ids) }
     }
 }
 

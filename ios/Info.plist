@@ -26,7 +26,7 @@
     <key>NSSupportsLiveActivities</key><true/>
     <key>NSFaceIDUsageDescription</key><string>Para proteger o Deixa Comigo com o Face ID, quando você ligar isso nos Ajustes.</string>
     <key>DCAppIdentifierPrefix</key><string>$(AppIdentifierPrefix)</string>
-    <key>UIBackgroundModes</key><array><string>fetch</string></array>
+    <key>UIBackgroundModes</key><array><string>fetch</string><string>remote-notification</string></array>
     <key>BGTaskSchedulerPermittedIdentifiers</key><array><string>br.deixacomigo.app.atualizar</string></array>
     <key>CFBundleURLTypes</key>
     <array><dict>
