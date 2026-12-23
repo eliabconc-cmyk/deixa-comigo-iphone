@@ -35,8 +35,13 @@ enum EnsaioDeAviso {
                 c.threadIdentifier = a["fio"] as? String ?? "ensaio-\(i)"
                 c.userInfo = ["dc": a["dc"] ?? [:], "dcEnsaio": true]
                 guard let dc = AvisoDC(userInfo: c.userInfo) else { continue }
-                if a["imagem"] as? Bool == true, let anexo = VestirAviso.anexar(pagina()) { c.attachments = [anexo] }
-                let pronto = await VestirAviso.vestir(c, dc)
+                let anexo = a["imagem"] as? Bool == true ? VestirAviso.anexar(pagina(), recortar: a["variante"] as? String != "C") : nil
+                if let anexo { c.attachments = [anexo] }
+                var pronto = await VestirAviso.vestir(c, dc)
+                if a["variante"] as? String == "D" { pronto = c }
+                if a["variante"] as? String == "B", let anexo, let m = pronto.mutableCopy() as? UNMutableNotificationContent { m.attachments = [anexo]; pronto = m }
+                NSLog("[ensaio] %@ anexos antes %d depois %d", c.title, c.attachments.count, pronto.attachments.count)
+                if a["variante"] != nil, let m = pronto.mutableCopy() as? UNMutableNotificationContent { m.body = "anexos \(c.attachments.count) e \(pronto.attachments.count)"; pronto = m }
                 let quando = UNTimeIntervalNotificationTrigger(timeInterval: a["em"] as? Double ?? Double(4 + i), repeats: false)
                 try? await centro.add(UNNotificationRequest(identifier: "ensaio-\(i)", content: pronto, trigger: quando))
             }

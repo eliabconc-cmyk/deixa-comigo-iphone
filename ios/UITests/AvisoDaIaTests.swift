@@ -42,13 +42,23 @@ final class AvisoDaIaTests: XCTestCase {
         return e
     }
 
+    /// Puxa a Central de Notificações: ali o aviso fica parado, sem a pressa do que aparece no alto.
+    private func central(_ texto: String) -> XCUIElement {
+        _ = achar(texto)
+        Thread.sleep(forTimeInterval: 7)
+        tela.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.003))
+            .press(forDuration: 0.05, thenDragTo: tela.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.9)))
+        Thread.sleep(forTimeInterval: 1.5)
+        return achar(texto, 12)
+    }
+
     private func item(_ id: String) -> XCUIElement { tela.descendants(matching: .any).matching(identifier: id).firstMatch }
 
     func testSegurarEscreverEEntregar() throws {
         try comecar([aviso("Site da clínica", "O botão da capa fica branco ou verde?", id: 1, anel: "precisa", icone: "clinica", imagem: true,
                            ia: ["p": "Clínica Aurora", "st": "Precisa de você", "q": "O botão da capa fica branco ou verde?", "f": "A capa nova está montada e a lista de espera funciona.", "pl": "Escreva para a IA"],
-                           acoes: [["id": "DC_OP0", "t": "Branco", "ac": "opcao:Branco"], ["id": "DC_OP1", "t": "Verde", "ac": "opcao:Verde"], escrever(), abrir], em: 5)])
-        let a = achar("clínica")
+                           acoes: [["id": "DC_OP0", "t": "Branco", "ac": "opcao:Branco"], ["id": "DC_OP1", "t": "Verde", "ac": "opcao:Verde"], escrever(), abrir], em: 14)])
+        let a = central("clínica")
         foto("1-aviso-fechado")
         a.press(forDuration: 1.3)
         let campo = item("campo-da-resposta")
@@ -72,8 +82,8 @@ final class AvisoDaIaTests: XCTestCase {
     func testRespostaDeUmToqueSemImagem() throws {
         try comecar([aviso("Planilha de novembro", "42 lançamentos conferidos. O saldo bateu.", id: 2, anel: "ok", icone: "financas", imagem: false,
                            ia: ["p": "Finanças", "st": "Falta só seu ok", "f": "42 lançamentos conferidos. O saldo bateu.", "pl": "Diga o que mudar"],
-                           acoes: [["id": "DC_OP0", "t": "Está ok", "ac": "concluir"], escrever(), abrir], em: 5)])
-        let a = achar("Planilha")
+                           acoes: [["id": "DC_OP0", "t": "Está ok", "ac": "concluir"], escrever(), abrir], em: 14)])
+        let a = central("Planilha")
         a.press(forDuration: 1.3)
         let ok = item("resposta-DC_OP0")
         XCTAssertTrue(ok.waitForExistence(timeout: 12))
@@ -85,18 +95,20 @@ final class AvisoDaIaTests: XCTestCase {
         foto("7-concluida")
     }
 
-    func testTresAvisosNaCentral() throws {
+    /// Fotografa os avisos fechados, e compara jeitos de levar a imagem (o iPhone às vezes ignora a miniatura).
+    func testAvisosFechadosComMiniatura() throws {
         let ac: [[String: Any]] = [["id": "DC_OP0", "t": "Está ok", "ac": "concluir"], escrever(), abrir]
-        try comecar([
-            aviso("Planilha de novembro", "42 lançamentos conferidos. O saldo bateu.", id: 3, anel: "feita", icone: "financas", imagem: false, ia: ["st": "Concluída", "f": "Pronto"], acoes: ac, em: 3),
-            aviso("Página de vendas", "Página no ar, com os planos e o botão de compra.", id: 4, anel: "ok", icone: "vendas", imagem: true, ia: ["st": "Falta só seu ok", "f": "Página no ar"], acoes: ac, em: 4),
-            aviso("Site da clínica", "O botão da capa fica branco ou verde?", id: 5, anel: "precisa", icone: "clinica", imagem: true, ia: ["st": "Precisa de você", "q": "O botão da capa fica branco ou verde?"], acoes: ac, em: 5)
-        ])
-        _ = achar("clínica")
-        Thread.sleep(forTimeInterval: 7)
-        let alto = tela.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.003))
-        alto.press(forDuration: 0.05, thenDragTo: tela.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.9)))
+        let ia: [String: Any] = ["st": "Falta só seu ok", "f": "Pronto"]
+        try comecar(["D", "C", "B", "A"].enumerated().map { i, v in
+            var a = aviso("Jeito \(v)", "Com miniatura", id: 10 + i, anel: "ok", icone: "vendas", imagem: true, ia: ia, acoes: ac, em: 14 + Double(i))
+            a["variante"] = v
+            a["fio"] = "um-so"
+            return a
+        })
+        let a = central("Jeito A")
+        foto("8-fechados")
+        a.tap()
         Thread.sleep(forTimeInterval: 2)
-        foto("8-tela-bloqueada")
+        foto("9-abertos")
     }
 }
