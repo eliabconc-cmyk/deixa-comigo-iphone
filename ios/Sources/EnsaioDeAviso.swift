@@ -35,15 +35,12 @@ enum EnsaioDeAviso {
                 c.threadIdentifier = a["fio"] as? String ?? "ensaio-\(i)"
                 c.userInfo = ["dc": a["dc"] ?? [:], "dcEnsaio": true]
                 guard let dc = AvisoDC(userInfo: c.userInfo) else { continue }
-                // Jeitos de levar a miniatura: A como sai hoje; B põe depois de vestir; C sem recorte; D sem o estilo de mensagem;
-                // E depois de vestir e sem recorte; F vestido sem doar a conversa ao iPhone.
+                // Jeitos de levar a miniatura: A como sai no app; B sem recorte; C sem o estilo de mensagem.
                 let v = a["variante"] as? String ?? "A"
-                let anexo = a["imagem"] as? Bool == true ? VestirAviso.anexar(pagina(), recortar: !["C", "E"].contains(v)) : nil
-                if let anexo, !["B", "E"].contains(v) { c.attachments = [anexo] }
-                var pronto: UNNotificationContent = v == "D" ? c : await VestirAviso.vestir(c, dc, doar: v != "F")
-                if let anexo, ["B", "E"].contains(v), let m = pronto.mutableCopy() as? UNMutableNotificationContent { m.attachments = [anexo]; pronto = m }
+                if a["imagem"] as? Bool == true, let anexo = VestirAviso.anexar(pagina(), recortar: v != "B") { c.attachments = [anexo] }
+                var pronto: UNNotificationContent = v == "C" ? c : await VestirAviso.vestir(c, dc)
                 if a["variante"] != nil, let m = pronto.mutableCopy() as? UNMutableNotificationContent {
-                    m.body = "anexo \(anexo == nil ? "não" : "sim"), no aviso \(pronto.attachments.count)"
+                    m.body = "Anexos no aviso: \(pronto.attachments.count)"
                     pronto = m
                 }
                 let quando = UNTimeIntervalNotificationTrigger(timeInterval: a["em"] as? Double ?? Double(4 + i), repeats: false)

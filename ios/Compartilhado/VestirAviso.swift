@@ -5,15 +5,14 @@ import UserNotifications
 /// Veste o aviso antes de ele aparecer: a foto (ou o ícone do projeto) com o anel da situação, no estilo de mensagem do
 /// iPhone, e a miniatura ao lado. Usado pela extensão de avisos e pelo ensaio no simulador.
 enum VestirAviso {
-    static func vestir(_ conteudo: UNMutableNotificationContent, _ dc: AvisoDC, doar: Bool = true) async -> UNNotificationContent {
+    static func vestir(_ conteudo: UNMutableNotificationContent, _ dc: AvisoDC) async -> UNNotificationContent {
         async let foto = Baixar.imagem(dc.pessoa?.foto)
         async let midia = Baixar.dados(dc.midia)
-        if let dados = await midia, let anexo = anexar(dados) {
-            conteudo.attachments = [anexo]
+        let anexos = await midia.flatMap { anexar($0) }.map { [$0] } ?? conteudo.attachments
+        guard let pessoa = dc.pessoa, let png = Avatar.desenhar(foto: await foto, nome: pessoa.nome, anel: dc.anel).pngData() else {
+            conteudo.attachments = anexos
+            return conteudo
         }
-        guard let pessoa = dc.pessoa else { return conteudo }
-        let imagem = Avatar.desenhar(foto: await foto, nome: pessoa.nome, anel: dc.anel)
-        guard let png = imagem.pngData() else { return conteudo }
         let remetente = INPerson(personHandle: INPersonHandle(value: pessoa.id, type: .unknown), nameComponents: nil,
                                  displayName: pessoa.nome, image: INImage(imageData: png), contactIdentifier: nil,
                                  customIdentifier: pessoa.id)
@@ -22,8 +21,15 @@ enum VestirAviso {
                                          serviceName: nil, sender: remetente, attachments: nil)
         let interacao = INInteraction(intent: intent, response: nil)
         interacao.direction = .incoming
-        if doar { try? await interacao.donate() }
-        return (try? conteudo.updating(from: intent)) ?? conteudo
+        try? await interacao.donate()
+        // A miniatura entra depois do estilo de mensagem: antes dele, o iPhone a descartava (visto no ensaio, DC 5101).
+        conteudo.attachments = []
+        guard let vestido = try? conteudo.updating(from: intent), let pronto = vestido.mutableCopy() as? UNMutableNotificationContent else {
+            conteudo.attachments = anexos
+            return conteudo
+        }
+        pronto.attachments = anexos
+        return pronto
     }
 
     /// O iPhone só aceita JPEG, PNG ou GIF como miniatura: WebP e outros viram JPEG aqui (DC 5101).

@@ -93,7 +93,7 @@ final class AvisoDaIaTests: XCTestCase {
     func testAvisosFechadosComMiniatura() throws {
         let ac: [[String: Any]] = [["id": "DC_OP0", "t": "Está ok", "ac": "concluir"], escrever(), abrir]
         let ia: [String: Any] = ["st": "Falta só seu ok", "f": "Pronto"]
-        try comecar(["F", "E", "D", "C", "B", "A"].enumerated().map { i, v in
+        try comecar(["C", "B", "A"].enumerated().map { i, v in
             var a = aviso("Jeito \(v)", "Com miniatura", id: 10 + i, anel: "ok", icone: "vendas", imagem: true, ia: ia, acoes: ac, em: 14 + Double(i))
             a["variante"] = v
             a["fio"] = "um-so"
