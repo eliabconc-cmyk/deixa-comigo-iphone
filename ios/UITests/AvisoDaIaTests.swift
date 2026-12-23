@@ -123,20 +123,26 @@ final class AvisoDaIaTests: XCTestCase {
         foto("8-fechados")
     }
 
-    /// Diagnóstico da miniatura: G simples; J simples com PNG pequeno; S com o estilo de mensagem; A como sai no app.
+    /// Diagnóstico da miniatura, com o aviso já parado na Central: G simples; J simples com PNG pequeno; S com o estilo de mensagem;
+    /// A como sai no app.
     func testMiniatura() throws {
         let ac: [[String: Any]] = [["id": "DC_OP0", "t": "Está ok", "ac": "concluir"], escrever(), abrir]
         try comecar(["A", "S", "J", "G"].enumerated().map { i, v in
-            var a = aviso("Jeito \(v)", "Com miniatura", id: 10 + i, anel: "ok", icone: "vendas", imagem: true, ia: ["st": "Falta só seu ok", "f": "Pronto"], acoes: ac, em: 26 + Double(i) * 8)
+            var a = aviso("Jeito \(v)", "Com miniatura", id: 10 + i, anel: "ok", icone: "vendas", imagem: true, ia: ["st": "Falta só seu ok", "f": "Pronto"], acoes: ac, em: 26 + Double(i))
             a["variante"] = v
             return a
         })
-        for v in ["A", "S", "J", "G"] {
-            _ = achar("Jeito \(v)", 80)
-            foto("9-\(v)")
-        }
-        segurar("Jeito G")
-        Thread.sleep(forTimeInterval: 2)
-        foto("9-G-aberto")
+        _ = achar("Jeito G", 80)
+        Thread.sleep(forTimeInterval: 3)
+        foto("9-no-alto")
+        Thread.sleep(forTimeInterval: 7)
+        tela.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.003))
+            .press(forDuration: 0.05, thenDragTo: tela.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.9)))
+        Thread.sleep(forTimeInterval: 4)
+        foto("9-pilha")
+        let pilha = tela.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'Notification' AND label CONTAINS 'Jeito'")).firstMatch
+        if pilha.waitForExistence(timeout: 10) { pilha.tap() }
+        Thread.sleep(forTimeInterval: 4)
+        foto("9-todos")
     }
 }

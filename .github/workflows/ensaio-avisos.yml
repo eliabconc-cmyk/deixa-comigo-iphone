@@ -42,7 +42,7 @@ jobs:
             CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=YES DEVELOPMENT_TEAM= \
             ${SO:--only-testing:DeixaComigoUITests/AvisoDaIaTests -only-testing:DeixaComigoTests} test 2>&1 | grep -E "error:|warning: .*(Cartao|Resposta)|Test Case|\*\* |failed|Executed" | tail -80
           S="${PIPESTATUS[0]}"
-          xcrun simctl spawn "$aparelho" log show --last 12m --style compact --predicate 'eventMessage CONTAINS "[ensaio]" OR (eventMessage CONTAINS[c] "attachment" AND (process == "SpringBoard" OR process == "usernotificationsd" OR process == "DeixaComigo"))' 2>/dev/null | cut -c1-420 | tail -70 | sed 's/^/DIAG /' || true
+          xcrun simctl spawn "$aparelho" log show --last 12m --info --debug --style compact --predicate 'eventMessage CONTAINS "ensaio" OR eventMessage CONTAINS[c] "attachment" OR eventMessage CONTAINS[c] "thumbnail"' 2>&1 | cut -c1-420 | tail -70 | sed 's/^/DIAG /' || true
           exit "$S"
       - name: Fotos
         if: always()
