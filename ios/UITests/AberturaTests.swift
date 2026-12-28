@@ -29,23 +29,30 @@ final class AberturaTests: XCTestCase {
         let app = XCUIApplication()
         app.launchEnvironment["ENSAIO_QUEDA"] = quando
         app.launch()
-        XCTAssertTrue(app.webViews.buttons["Entrar"].firstMatch.waitForExistence(timeout: 45))
         return app
     }
 
     private func conferirQueVoltou(_ app: XCUIApplication, _ nome: String) {
+        _ = app.staticTexts["ensaio-queda"].waitForExistence(timeout: 60)
         Thread.sleep(forTimeInterval: 8)
         let foto = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         foto.name = nome
         foto.lifetime = .keepAlways
         add(foto)
+        XCTAssertTrue(app.staticTexts["ensaio-queda"].exists, "A página não chegou a ser derrubada")
         XCTAssertFalse(app.buttons["Tentar de novo"].exists, "O app culpou a internet em vez de reabrir a página")
         XCTAssertTrue(app.webViews.buttons["Entrar"].firstMatch.waitForExistence(timeout: 30), "O painel não voltou sozinho")
     }
 
     func testVoltarAoAppDepoisQueOIphoneFechouAPagina() {
         let app = abrirComQueda("fundo")
+        XCTAssertTrue(app.webViews.buttons["Entrar"].firstMatch.waitForExistence(timeout: 60))
+        // Com o pedido de permissão na frente, o botão de início só fecha o pedido e o app não sai da tela.
+        let permitir = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons
+            .matching(NSPredicate(format: "label IN {'Allow', 'Permitir'}")).firstMatch
+        if permitir.waitForExistence(timeout: 6) { permitir.tap() }
         XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10) || app.state == .runningBackgroundSuspended, "O app não saiu da tela")
         Thread.sleep(forTimeInterval: 4)
         app.activate()
         conferirQueVoltou(app, "voltou-ao-app")

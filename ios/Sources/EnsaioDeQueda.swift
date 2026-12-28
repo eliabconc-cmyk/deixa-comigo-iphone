@@ -14,7 +14,11 @@ enum EnsaioDeQueda {
         case "fundo":
             vigias.append(NotificationCenter.default.addObserver(
                 forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak web] _ in
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { derrubar(web) }
+                // Segura o app acordado o bastante para a queda acontecer mesmo com ele fora da tela.
+                var folga = UIBackgroundTaskIdentifier.invalid
+                folga = UIApplication.shared.beginBackgroundTask { UIApplication.shared.endBackgroundTask(folga) }
+                derrubar(web)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 3) { UIApplication.shared.endBackgroundTask(folga) }
             })
         case "aberto":
             vigias.append(web.observe(\.isLoading, options: [.new]) { [weak web] pagina, _ in
@@ -30,6 +34,11 @@ enum EnsaioDeQueda {
         let acao = NSSelectorFromString("_killWebContentProcess")
         guard let web, web.responds(to: acao) else { fatalError("O ensaio não conseguiu derrubar a página") }
         web.perform(acao)
+        // Marca para o teste saber que a queda aconteceu: sem ela, passar não prova nada.
+        let marca = UILabel(frame: CGRect(x: 0, y: 0, width: 2, height: 2))
+        marca.text = "derrubada"
+        marca.accessibilityIdentifier = "ensaio-queda"
+        web.superview?.addSubview(marca)
     }
 }
 #endif
