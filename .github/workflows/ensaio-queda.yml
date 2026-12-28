@@ -10,7 +10,12 @@ concurrency:
   cancel-in-progress: true
 jobs:
   ensaio:
-    runs-on: macos-26
+    # Mais de uma fila: a nuvem às vezes não acha Mac livre numa delas em 15 minutos.
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-26, macos-15, macos-26-intel]
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -33,6 +38,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: fotos
+          name: fotos-${{ matrix.mac }}
           path: ios/fotos
           retention-days: 3
