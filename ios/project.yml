@@ -7,7 +7,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: '5.0'
-    MARKETING_VERSION: '0.9.1'
+    MARKETING_VERSION: '0.9.2'
     CURRENT_PROJECT_VERSION: '4'
     CODE_SIGN_STYLE: Automatic
 targets:
@@ -87,6 +87,7 @@ targets:
       - Tests
       - Sources/PoliticaDeNavegacao.swift
       - Sources/PonteRegras.swift
+      - Sources/Reabertura.swift
       - Sources/NotificacoesLocais.swift
       - Compartilhado
       - Resposta

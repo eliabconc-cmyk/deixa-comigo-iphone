@@ -14,6 +14,14 @@ final class PainelController: UIViewController, WKNavigationDelegate, WKUIDelega
     lazy var ditado = DitadoNativo { [weak self] evento in self?.chamarNaPagina("__dcDitadoNativo", evento) }
     private let carregando = UIActivityIndicatorView(style: .large)
     private let erro = UIStackView()
+    private let textoDoErro = UILabel()
+    /// O iPhone fecha a página em segundo plano para liberar memória: o app a abre de novo sozinho (DC 5473).
+    private var reabertura = Reabertura()
+    private var proximaTentativa: DispatchWorkItem?
+    /// A página pedida que ainda não terminou de abrir e a última que esteve aberta, para voltar no mesmo lugar.
+    private var destino: URL?
+    private var ultima: URL?
+    private var vigiaDoEndereco: NSKeyValueObservation?
     private var downloads: [ObjectIdentifier: URL] = [:]
 
     override func viewDidLoad() {
@@ -53,6 +61,10 @@ final class PainelController: UIViewController, WKNavigationDelegate, WKUIDelega
             web.trailingAnchor.constraint(equalTo: view.trailingAnchor)
         ])
 
+        vigiaDoEndereco = web.observe(\.url, options: [.new]) { [weak self] pagina, _ in
+            guard let self, let url = pagina.url, self.politica.ePainel(url) else { return }
+            self.ultima = url
+        }
         #if DEBUG
         EnsaioDeQueda.preparar(web)
         #endif
@@ -64,16 +76,14 @@ final class PainelController: UIViewController, WKNavigationDelegate, WKUIDelega
             carregando.centerXAnchor.constraint(equalTo: view.centerXAnchor),
             carregando.centerYAnchor.constraint(equalTo: view.centerYAnchor)
         ])
-        let texto = UILabel()
-        texto.text = "Não consegui abrir o Deixa Comigo. Confira a internet e tente de novo."
-        texto.numberOfLines = 0
-        texto.textAlignment = .center
+        textoDoErro.numberOfLines = 0
+        textoDoErro.textAlignment = .center
         let tentar = UIButton(type: .system)
         tentar.setTitle("Tentar de novo", for: .normal)
-        tentar.addTarget(self, action: #selector(recarregar), for: .touchUpInside)
+        tentar.addTarget(self, action: #selector(tentarDeNovo), for: .touchUpInside)
         erro.axis = .vertical
         erro.spacing = 16
-        erro.addArrangedSubview(texto)
+        erro.addArrangedSubview(textoDoErro)
         erro.addArrangedSubview(tentar)
         erro.translatesAutoresizingMaskIntoConstraints = false
         erro.isHidden = true
@@ -92,29 +102,64 @@ final class PainelController: UIViewController, WKNavigationDelegate, WKUIDelega
         NotificationCenter.default.addObserver(self, selector: #selector(voltouAoApp),
                                                name: UIApplication.didBecomeActiveNotification, object: nil)
         if let caminho = RegistroDeAvisos.shared.consumirPendente(), let url = enderecoDoAviso(caminho) {
-            erro.isHidden = true
             carregando.startAnimating()
-            web.load(URLRequest(url: url))
+            abrir(url)
         } else {
             recarregar()
         }
     }
 
-    @objc private func recarregar() {
+    private func abrir(_ url: URL) {
+        proximaTentativa?.cancel()
+        proximaTentativa = nil
         erro.isHidden = true
         web.isHidden = false
-        carregando.startAnimating()
-        let destino = web.url.flatMap { politica.ePainel($0) ? $0 : nil } ?? politica.painel
-        web.load(URLRequest(url: destino))
+        destino = url
+        web.load(URLRequest(url: url))
     }
+
+    /// Abre de novo a tela em que ele estava (ou a que tinha acabado de pedir).
+    private func recarregar() {
+        carregando.startAnimating()
+        abrir(destino ?? ultima ?? politica.painel)
+    }
+
+    @objc private func tentarDeNovo() {
+        reabertura.recomecar()
+        recarregar()
+    }
+
+    private func seguir(_ passo: Reabertura.Passo) {
+        if passo == .nada {
+            // Trocada por outra página, que segue carregando: não mexe nela.
+            if !web.isLoading { carregando.stopAnimating() }
+            return
+        }
+        proximaTentativa?.cancel()
+        proximaTentativa = nil
+        switch passo {
+        case .nada, .aoVoltar: break
+        case .reabrir(let espera):
+            guard espera > 0 else { recarregar(); return }
+            carregando.startAnimating()
+            let tentativa = DispatchWorkItem { [weak self] in self?.recarregar() }
+            proximaTentativa = tentativa
+            DispatchQueue.main.asyncAfter(deadline: .now() + espera, execute: tentativa)
+        case .avisar(let motivo):
+            // Se é esta tela que derruba a página, "Tentar de novo" começa pelo início do painel.
+            if motivo == Reabertura.caiuDemais { destino = nil; ultima = nil }
+            mostrarErro(motivo)
+        }
+    }
+
+    private var naTela: Bool { UIApplication.shared.applicationState == .active }
 
     /// Tocar num aviso abre o item dele no painel (a conversa, a demanda, a tarefa).
     @objc private func abrirDoAviso() {
         guard isViewLoaded, let caminho = RegistroDeAvisos.shared.consumirPendente(),
               let url = enderecoDoAviso(caminho) else { return }
-        erro.isHidden = true
-        web.isHidden = false
-        web.load(URLRequest(url: url))
+        reabertura.pediuOutra()
+        abrir(url)
     }
 
     /// Só endereços do próprio painel: um caminho ("/ia?tarefa=1") ou um endereço completo dele.
@@ -127,7 +172,7 @@ final class PainelController: UIViewController, WKNavigationDelegate, WKUIDelega
     }
 
     @objc private func voltouAoApp() {
-        lerSessao()
+        if reabertura.voltou(comAviso: !erro.isHidden) { recarregar() } else { lerSessao() }
         abrirTelaNativaPedida()
     }
 
@@ -149,7 +194,8 @@ final class PainelController: UIViewController, WKNavigationDelegate, WKUIDelega
         }
     }
 
-    private func mostrarErro() {
+    private func mostrarErro(_ motivo: String) {
+        textoDoErro.text = motivo
         carregando.stopAnimating()
         web.isHidden = true
         erro.isHidden = false
@@ -157,6 +203,8 @@ final class PainelController: UIViewController, WKNavigationDelegate, WKUIDelega
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         carregando.stopAnimating()
+        destino = nil
+        reabertura.abriu()
         // Página nova: quem estava gravando na anterior não segura mais a tela acesa (DC 5192).
         UIApplication.shared.isIdleTimerDisabled = false
         lerSessao()
@@ -164,17 +212,17 @@ final class PainelController: UIViewController, WKNavigationDelegate, WKUIDelega
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        if (error as NSError).code != NSURLErrorCancelled { mostrarErro() }
+        seguir(reabertura.falhou(error as NSError, naTela: naTela))
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-        if (error as NSError).code != NSURLErrorCancelled { mostrarErro() }
+        seguir(reabertura.falhou(error as NSError, naTela: naTela))
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         if ditado.ativo, let id = ditado.idAtual { ditado.abortar(id: id) }
         UIApplication.shared.isIdleTimerDisabled = false
-        mostrarErro()
+        seguir(reabertura.caiu(naTela: naTela))
     }
 
     private func abrirFora(_ url: URL) {
