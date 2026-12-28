@@ -22,4 +22,36 @@ final class AberturaTests: XCTestCase {
         XCTAssertEqual(painel.frame.maxY, janela.maxY, accuracy: 1, "O painel precisa ir até o fim da tela")
         XCTAssertEqual(painel.frame.minY, janela.minY, accuracy: 1, "O painel precisa começar no alto da tela")
     }
+
+    // MARK: - DC 5473: "Não consegui abrir o Deixa Comigo" toda vez que voltava ao app, com a internet boa
+
+    private func abrirComQueda(_ quando: String) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchEnvironment["ENSAIO_QUEDA"] = quando
+        app.launch()
+        XCTAssertTrue(app.webViews.buttons["Entrar"].firstMatch.waitForExistence(timeout: 45))
+        return app
+    }
+
+    private func conferirQueVoltou(_ app: XCUIApplication, _ nome: String) {
+        Thread.sleep(forTimeInterval: 8)
+        let foto = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        foto.name = nome
+        foto.lifetime = .keepAlways
+        add(foto)
+        XCTAssertFalse(app.buttons["Tentar de novo"].exists, "O app culpou a internet em vez de reabrir a página")
+        XCTAssertTrue(app.webViews.buttons["Entrar"].firstMatch.waitForExistence(timeout: 30), "O painel não voltou sozinho")
+    }
+
+    func testVoltarAoAppDepoisQueOIphoneFechouAPagina() {
+        let app = abrirComQueda("fundo")
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 4)
+        app.activate()
+        conferirQueVoltou(app, "voltou-ao-app")
+    }
+
+    func testPaginaQueCaiComOAppAbertoVoltaSozinha() {
+        conferirQueVoltou(abrirComQueda("aberto"), "caiu-aberto")
+    }
 }

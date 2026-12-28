@@ -1,0 +1,38 @@
+name: Ensaio da página que cai
+# Só nos ramos de trabalho queda-*: derruba a página do painel e confere que ela volta. Não assina nem envia nada.
+on:
+  push:
+    branches: ['queda-*']
+permissions:
+  contents: read
+concurrency:
+  group: queda-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  ensaio:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: brew install xcodegen
+      - name: Derrubar a página e conferir que volta
+        run: |
+          cd ios
+          source scripts/selecionar-xcode.sh
+          xcodegen generate
+          aparelho=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next(x["udid"] for k,v in d["devices"].items() if "iOS" in k for x in v if x["name"].startswith("iPhone")))')
+          xcodebuild -project DeixaComigo.xcodeproj -scheme DeixaComigo -destination "platform=iOS Simulator,id=$aparelho" \
+            -derivedDataPath build -resultBundlePath build/Queda.xcresult -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO \
+            -only-testing:DeixaComigoUITests/AberturaTests -only-testing:DeixaComigoTests test 2>&1 | grep -E "error:|Test Case|\*\* |failed|Executed" | tail -80
+          exit "${PIPESTATUS[0]}"
+      - name: Fotos
+        if: always()
+        run: cd ios && source scripts/selecionar-xcode.sh && xcrun xcresulttool export attachments --path build/Queda.xcresult --output-path fotos || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fotos
+          path: ios/fotos
+          retention-days: 3

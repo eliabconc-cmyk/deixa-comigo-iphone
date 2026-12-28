@@ -53,6 +53,10 @@ final class PainelController: UIViewController, WKNavigationDelegate, WKUIDelega
             web.trailingAnchor.constraint(equalTo: view.trailingAnchor)
         ])
 
+        #if DEBUG
+        EnsaioDeQueda.preparar(web)
+        #endif
+
         carregando.hidesWhenStopped = true
         carregando.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(carregando)
