@@ -101,6 +101,9 @@ final class PainelController: UIViewController, WKNavigationDelegate, WKUIDelega
         // O login pode acontecer dentro do painel sem trocar de página: confere de novo ao voltar ao app.
         NotificationCenter.default.addObserver(self, selector: #selector(voltouAoApp),
                                                name: UIApplication.didBecomeActiveNotification, object: nil)
+        // Reabre já na volta, sem esperar o Face ID ou um pedido de permissão sair da frente (DC 5473).
+        NotificationCenter.default.addObserver(self, selector: #selector(voltandoAoApp),
+                                               name: UIApplication.willEnterForegroundNotification, object: nil)
         if let caminho = RegistroDeAvisos.shared.consumirPendente(), let url = enderecoDoAviso(caminho) {
             carregando.startAnimating()
             abrir(url)
@@ -152,7 +155,8 @@ final class PainelController: UIViewController, WKNavigationDelegate, WKUIDelega
         }
     }
 
-    private var naTela: Bool { UIApplication.shared.applicationState == .active }
+    /// Com um pedido de permissão, o Face ID ou a Central de Controle na frente, o app fica "inativo" mas continua à vista.
+    private var naTela: Bool { UIApplication.shared.applicationState != .background }
 
     /// Tocar num aviso abre o item dele no painel (a conversa, a demanda, a tarefa).
     @objc private func abrirDoAviso() {
@@ -169,6 +173,10 @@ final class PainelController: UIViewController, WKNavigationDelegate, WKUIDelega
         }
         guard let url = URL(string: caminho), politica.ePainel(url) else { return nil }
         return url
+    }
+
+    @objc private func voltandoAoApp() {
+        if reabertura.voltou(comAviso: !erro.isHidden) { recarregar() }
     }
 
     @objc private func voltouAoApp() {
