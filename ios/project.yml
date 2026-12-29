@@ -83,7 +83,11 @@ targets:
   DeixaComigoTests:
     type: bundle.unit-test
     platform: iOS
+    deploymentTarget: '18.0'
     sources:
+      - Widgets/MeuDia.swift
+      - Widgets/Provedor.swift
+      - Ligacao/AbrirNoApp.swift
       - Tests
       - Sources/PoliticaDeNavegacao.swift
       - Sources/PonteRegras.swift
