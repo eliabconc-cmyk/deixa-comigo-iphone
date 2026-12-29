@@ -39,4 +39,16 @@ final class LigacaoTests: XCTestCase {
         p.hoje.erro = 0
         XCTAssertEqual(p.fraseDoResumo, "Nada esperando por você agora.")
     }
+
+    /// Meu dia (DC 5557): o bloco novo entra, e o painel de um servidor sem ele continua abrindo os outros widgets.
+    func testMeuDiaEntraESemEleOsOutrosWidgetsContinuam() throws {
+        let base = "\"em\":\"\",\"contador\":0,\"precisa\":{\"total\":0,\"itens\":[]},\"trabalhando\":{\"total\":0,\"itens\":[]},\"hoje\":{\"feitas\":0,\"comVoce\":0,\"naIa\":0,\"erro\":0,\"proximos\":[]},\"projetos\":[]"
+        let antigo = try JSONDecoder().decode(PainelIphone.self, from: Data("{\(base)}".utf8))
+        XCTAssertNil(antigo.dia)
+        let dia = "\"dia\":{\"conta\":{\"total\":3,\"feitos\":1,\"atrasadas\":1},\"tarefas\":[{\"id\":7,\"titulo\":\"Ligar\",\"hora\":null,\"atrasada\":true,\"prioridade\":2}],\"habitos\":[{\"id\":3,\"nome\":\"Agua\",\"emoji\":null,\"cor\":\"#2f6bff\",\"feito\":false,\"parte\":0.5,\"texto\":\"1,5 de 3 L\",\"sequencia\":2}],\"foco\":null}"
+        let novo = try JSONDecoder().decode(PainelIphone.self, from: Data("{\(base),\(dia)}".utf8))
+        XCTAssertEqual(novo.dia?.conta.total, 3)
+        XCTAssertEqual(novo.dia?.tarefas.first?.titulo, "Ligar")
+        XCTAssertEqual(novo.dia?.habitos.first?.parte, 0.5)
+    }
 }

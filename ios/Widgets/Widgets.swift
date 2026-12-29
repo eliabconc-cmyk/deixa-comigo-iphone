@@ -5,12 +5,15 @@ import AppIntents
 @main
 struct WidgetsDoDeixaComigo: WidgetBundle {
     var body: some Widget {
+        MeuDiaWidget()
+        HabitosWidget()
         PrecisaDeVoceWidget()
         TrabalhandoWidget()
         HojeWidget()
         AtalhosWidget()
         TrabalhoNaIlha()
         PedirControle()
+        NovaTarefaControle()
         PrecisaControle()
     }
 }

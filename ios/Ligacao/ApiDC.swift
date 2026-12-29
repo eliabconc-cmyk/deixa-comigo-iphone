@@ -156,6 +156,15 @@ struct PainelIphone: Codable, Hashable {
     struct Hoje: Codable, Hashable { var feitas: Int; var comVoce: Int; var naIa: Int; var erro: Int; var proximos: [Proximo] }
     struct Lista<T: Codable & Hashable>: Codable, Hashable { var total: Int; var itens: [T] }
     struct Projeto: Codable, Hashable { var pasta: String; var nome: String }
+    /// Meu dia (DC 5557): tarefas dele e hábitos de hoje. Opcional: servidor antigo não manda e os outros widgets seguem.
+    struct Dia: Codable, Hashable {
+        struct Conta: Codable, Hashable { var total: Int; var feitos: Int }
+        struct Tarefa: Codable, Hashable { var id: Int; var titulo: String; var hora: String?; var atrasada: Bool; var prioridade: Int }
+        struct Habito: Codable, Hashable { var id: Int; var nome: String; var emoji: String?; var cor: String?; var feito: Bool; var parte: Double; var texto: String }
+        var conta: Conta
+        var tarefas: [Tarefa]
+        var habitos: [Habito]
+    }
 
     var em: String
     var contador: Int
@@ -163,6 +172,7 @@ struct PainelIphone: Codable, Hashable {
     var trabalhando: Lista<Trabalho>
     var hoje: Hoje
     var projetos: [Projeto]
+    var dia: Dia? = nil
 
     static let exemplo = PainelIphone(
         em: "", contador: 3,
@@ -178,7 +188,16 @@ struct PainelIphone: Codable, Hashable {
         hoje: Hoje(feitas: 9, comVoce: 3, naIa: 2, erro: 0, proximos: [
             Proximo(quando: "", titulo: "Reunião com o Instituto", sub: "Ana Paula", url: "/"),
         ]),
-        projetos: [])
+        projetos: [],
+        dia: Dia(conta: Dia.Conta(total: 6, feitos: 2), tarefas: [
+            Dia.Tarefa(id: 1, titulo: "Ligar para o contador", hora: "15:00", atrasada: false, prioridade: 3),
+            Dia.Tarefa(id: 2, titulo: "Revisar a proposta", hora: nil, atrasada: false, prioridade: 0),
+            Dia.Tarefa(id: 3, titulo: "Comprar o presente", hora: nil, atrasada: false, prioridade: 1),
+        ], habitos: [
+            Dia.Habito(id: 1, nome: "Água", emoji: "💧", cor: "#2f6bff", feito: false, parte: 0.5, texto: "1,5 de 3 L"),
+            Dia.Habito(id: 2, nome: "Treino", emoji: "🏋️", cor: "#f4582e", feito: true, parte: 1, texto: "6 dias"),
+            Dia.Habito(id: 3, nome: "Ler", emoji: "📖", cor: "#7c5cf0", feito: false, parte: 0, texto: "0 de 20 min"),
+        ]))
 }
 
 struct ConversaCurta: Codable, Hashable, Identifiable {
