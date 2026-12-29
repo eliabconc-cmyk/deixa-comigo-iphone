@@ -162,7 +162,10 @@ struct MeuDiaWidget: Widget {
 
 struct MeuDiaView: View {
     var e: EntradaDC
-    @Environment(\.widgetFamily) private var familia
+    /// Só o teste que fotografa os tamanhos escolhe; no iPhone vale o do widget.
+    var fixa: WidgetFamily? = nil
+    @Environment(\.widgetFamily) private var daTela
+    private var familia: WidgetFamily { fixa ?? daTela }
 
     private var dia: PainelIphone.Dia? { e.painel?.dia }
     private var faltam: Int { max(0, (dia?.conta.total ?? 0) - (dia?.conta.feitos ?? 0)) }
@@ -267,7 +270,10 @@ struct HabitosWidget: Widget {
 
 struct HabitosView: View {
     var e: EntradaDC
-    @Environment(\.widgetFamily) private var familia
+    /// Só o teste que fotografa os tamanhos escolhe; no iPhone vale o do widget.
+    var fixa: WidgetFamily? = nil
+    @Environment(\.widgetFamily) private var daTela
+    private var familia: WidgetFamily { fixa ?? daTela }
 
     var body: some View {
         Group {
