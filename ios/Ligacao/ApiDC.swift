@@ -189,7 +189,7 @@ struct PainelIphone: Codable, Hashable {
             Proximo(quando: "", titulo: "Reunião com o Instituto", sub: "Ana Paula", url: "/"),
         ]),
         projetos: [],
-        dia: Dia(conta: Dia.Conta(total: 6, feitos: 2), tarefas: [
+        dia: Dia(conta: Dia.Conta(total: 7, feitos: 2), tarefas: [
             Dia.Tarefa(id: 1, titulo: "Ligar para o contador", hora: "15:00", atrasada: false, prioridade: 3),
             Dia.Tarefa(id: 2, titulo: "Revisar a proposta", hora: nil, atrasada: false, prioridade: 0),
             Dia.Tarefa(id: 3, titulo: "Comprar o presente", hora: nil, atrasada: false, prioridade: 1),
